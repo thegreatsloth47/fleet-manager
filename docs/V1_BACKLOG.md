@@ -8,12 +8,11 @@
   [hosted automation contract](../e2e/AUTOMATION.md).
 - Development paused at owner request; the previous open-ended implementation
   authority is superseded. This session only preserves progress and updates this record.
-- Current branch/HEAD: `f/setup-environment` / `2fb5267`. Local commits `10735c1`
-  (audit/backlog) and `2fb5267` (F01) are ahead of the locally recorded remote;
-  no fresh remote fetch or push was performed at this checkpoint.
-- F01 is implemented and committed with local validation; hosted verification is
-  pending. F02 is partially implemented in the working tree and is not committed
-  or browser-verified. Preserve all three source/test changes listed below.
+- On `f/setup-environment`, the existing checkpoint `7823bd7` includes the
+  agreed backlog update and all three F02 files. The locally recorded upstream
+  matched that commit at inspection. F01 passed local validation at `2fb5267`.
+  Hosted verification of F01 and the unfinished F02 is pending.
+- Resume from [NEXT_SESSION.md](NEXT_SESSION.md) when the owner restarts development.
 - Next recommended bounded milestone: finish and validate the existing F02 mobile
   online management journey, including shared hosted verification of F01/F02;
   commit validated work on the development branch, then stop for owner review.
@@ -30,7 +29,7 @@
 1. Work on **one bounded, meaningful milestone per session**, then stop for owner
    review. Read this checkpoint and AGENTS.md, inspect Git status, and read only
    relevant blueprint sections/source files. Do not repeat the full audit.
-2. For the next implementation session, preserve and review the existing F02 diff
+2. For the next implementation session, preserve and review the F02 diff in `7823bd7`
    before completing it. Use targeted tests during implementation and broader
    validation at milestone completion. Record decisions and validation evidence.
 3. Use the existing hosted E2E automation when appropriate; inspect AUTOMATION.md
@@ -98,7 +97,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | ID | End-to-end outcome / definition of done | Dependencies | Gate / status |
 | --- | --- | --- | --- |
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Implemented; local checks passed; hosted pending |
-| F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Paused; partial uncommitted implementation; browser verification pending |
+| F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Paused; partial implementation in `7823bd7`; browser verification pending |
 | F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Blocked D01; migration + security |
 | F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Blocked D02; schema + security |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
@@ -196,8 +195,8 @@ approval gate, not permission to add paid dependencies now.
   feature implementation or validation was continued during this checkpoint.
 - Committed: `10735c1` contains the completed audit and dependency-ordered backlog;
   `2fb5267` contains F01 public introduction, metadata, account-entry links and
-  unit/browser coverage. Both remain local relative to the recorded remote.
-- Uncommitted F02 files preserved unchanged:
+  unit/browser coverage. The existing `7823bd7` checkpoint subsequently committed
+  the backlog and these unfinished F02 files:
   - `src/app/globals.css`: responsive forms, touch targets and focus styling.
   - `src/app/layout.tsx`: skip-to-content link and focus target.
   - `e2e/presentation.spec.ts`: mobile owner maintenance/service journey,
@@ -206,12 +205,12 @@ approval gate, not permission to add paid dependencies now.
   and 12 repair tests passing. Build compiled and passed type checks, but final
   build completion was not captured; the old execution session is no longer
   available. A later CSS selector adjustment is not covered by those results.
-  Do not treat this working tree as fully validated.
+  F02 still needs a complete validation run.
 - Still unfinished: review/format the final diff, local visual/browser checks,
   completion validation, hosted F01/F02 regression and same-commit CI, followed by
   a validated F02 commit. No new hosted execution was started in this checkpoint.
-- This backlog update is also uncommitted. No source work was discarded, reset,
-  overwritten, committed or pushed during preservation.
+- The preparation session records the existing Git state and adds the resume
+  prompt. The worktree was clean at inspection.
 - Next milestone is F02 completion/verification only; stop afterward for review.
   It reuses existing backend/security and needs no new architectural decision
   within that scope. F03 remains gated by D01: capability keys/dependencies,
