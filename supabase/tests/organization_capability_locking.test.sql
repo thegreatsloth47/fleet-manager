@@ -5,10 +5,11 @@ create extension if not exists dblink with schema extensions;
 set local search_path = public, extensions;
 select plan(6);
 
--- Loopback only, using the disposable Supabase local stack's default test role.
+-- Connect to the disposable Supabase container on the same Docker network
+-- used by pg_prove. Loopback uses trust, which dblink disallows for this role.
 select dblink_connect(connection, format(
-  'host=127.0.0.1 port=%s dbname=%L user=postgres password=postgres options=-cstatement_timeout=10000',
-  current_setting('port'), current_database()
+  'host=%s port=%s dbname=%L user=postgres password=postgres options=-cstatement_timeout=10000',
+  host(inet_server_addr()), current_setting('port'), current_database()
 )) from unnest(array['domain', 'config']) as connection;
 select dblink_exec('domain', $remote$
   begin;
