@@ -11,9 +11,12 @@
   [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311012)
   and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311358)
   passed. See the progress log for scope and evidence.
-- Stop for owner review after F02. F03 organization capability settings is the
-  next milestone. D01 contract and migration approval are required before F03
-  implementation.
+- F03 is implemented on `f/setup-environment` at
+  `6483206a00225f51274aee50db6f17a45c7cc099`. Local application validation and
+  [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46784546328)
+  passed. Hosted verification awaits the reviewed migration on `fleetfalcon-e2e`.
+- Finish F03 hosted verification before F04. The next milestone is F04
+  invitations, operators and assignments, subject to D02 approval.
 
 ## How to continue without reconstructing the conversation
 
@@ -88,7 +91,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | --- | --- | --- | --- |
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
 | F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
-| F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Blocked D01; migration + security |
+| F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Implemented and CI verified; hosted verification pending isolated migration |
 | F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Blocked D02; schema + security |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
 | F06 | Driver reports a problem on an assigned asset; manager triages/resolves it and sees open issues in Needs attention with full history. | F03,F04 | Blocked D04; schema + permissions |
@@ -105,19 +108,19 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | F17 | Customer can obtain help and recover from failures; operators can observe failed jobs, restore backups and validate the full release on devices. | F01–F16 | Blocked D13; operational ownership/provider/privacy decisions |
 | F18 | Before paid launch, approved billing updates entitlements without hard-coded pricing tiers in domain logic. | F03,F16,F17 | Blocked D14; product/pricing/provider approval |
 
-## Owner decisions required (none approved by this audit)
+## Owner decisions
 
-These are proposed boundaries for review, not migrations or permission to apply them.
-Approve a feature's concrete contract and migration plan before its implementation.
-All proposed data remains organization-scoped with explicit server checks and RLS.
+D01 was approved for implementation on 2026-12-01. The remaining contracts
+and their migration plans require owner approval before implementation.
+Tenant-owned data remains organization scoped with explicit server checks and RLS.
 
-- **D01 — capability settings (first dependency).** Proposed stable keys for assets,
-  meters, maintenance, service, issues, documents, field entry and notifications;
-  assets/identity remain required, dependent modules cannot outlive prerequisites.
-  Add organization capability settings with owner/admin writes and versioned
-  changes. Decide whether disabling blocks historical reads or only new workflows;
-  recommendation: preserve an explicit history view while suppressing active
-  workflows. Approve exact dependencies, default/backfill behavior and migration.
+- **D01 — capability settings (approved and implemented).** Mileage, maintenance,
+  and service are optional and enabled by default. Assets and identity are
+  mandatory. Maintenance requires mileage. Service works independently unless it
+  changes mileage or applies or reverses a maintenance effect. Owners and admins
+  save batches with a configuration version. Effective changes append audit
+  events. Disabled features preserve authorized history and reject mutations.
+  The configuration stays separate from billing entitlements.
 - **D02 — people and driver access.** Keep auth users, memberships and operators
   separate; link operators optionally to users and assign assets explicitly.
   Recommend owner-controlled invitations and no self-service role escalation;
@@ -228,3 +231,29 @@ approval gate, not permission to add paid dependencies now.
   preserved intact under `.e2e-runs/automation-validated-44655972236/`.
 - F02 is complete. The next milestone is F03 after owner approval of the D01
   capability contract and migration plan.
+
+### F03 capability settings — 2026-12-01
+
+- `51ffd8b` adds organization settings, versioned batch writes, append-only
+  history, RPC enforcement, and read-only historical UI. `6483206` corrects
+  the concurrency test connection to use the disposable CI database's
+  password-authenticated interface. It changes no application code.
+- Local formatting, lint, type checking, 398 application tests, 12 repair tests,
+  and the production build passed. Docker and Podman are unavailable locally.
+  [CI 46784546328](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46784546328)
+  applied the migrations and passed 621 SQL assertions across nine files.
+  Both lock orderings passed using separate authenticated database sessions.
+- Hosted runner metadata preflight passed for isolated project
+  `wbiefcpcamynmduexvjk`. The [hosted migration process](../README.md#maintenance-migration-and-verification)
+  requires separate owner review and application of
+  `20261201000000_organization_capabilities.sql` to that project. Hosted browser
+  verification is pending and has used no run or repair budget. Once the isolated
+  schema is ready, archive the completed F02 runner evidence intact and run the
+  existing guarded workflow on the development branch. The active checkout
+  remains linked to Development. Keep that project out of hosted verification.
+- Hosted browser coverage exercises defaults, unchanged saves, rejected batches
+  and read-only access. SQL tests exercise effective toggles and their audit
+  events. Audit history prevents tenant deletion until privileged retention
+  review, and the hosted fixture role cannot erase events. Default settings for
+  fixtures without events are removed with their organization.
+- Next milestone after F03 hosted sign-off is F04. D02 remains unapproved.
