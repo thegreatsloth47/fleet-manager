@@ -14,7 +14,9 @@
 - F03 is implemented on `f/setup-environment` at
   `6483206a00225f51274aee50db6f17a45c7cc099`. Local application validation and
   [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46784546328)
-  passed. Hosted verification awaits the reviewed migration on `fleetfalcon-e2e`.
+  passed for the initial implementation. The security follow-up at `b37ca89`
+  also passed [CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46787525089).
+  Hosted verification awaits both reviewed migrations on `fleetfalcon-e2e`.
 - Finish F03 hosted verification before F04. The next milestone is F04
   invitations, operators and assignments, subject to D02 approval.
 
@@ -246,7 +248,8 @@ approval gate, not permission to add paid dependencies now.
 - Hosted runner metadata preflight passed for isolated project
   `wbiefcpcamynmduexvjk`. The [hosted migration process](../README.md#maintenance-migration-and-verification)
   requires separate owner review and application of
-  `20261201000000_organization_capabilities.sql` to that project. Hosted browser
+  `20261201000000_organization_capabilities.sql` and
+  `20261201010000_tighten_organization_service_grants.sql` to that project. Hosted browser
   verification is pending and has used no run or repair budget. Once the isolated
   schema is ready, archive the completed F02 runner evidence intact and run the
   existing guarded workflow on the development branch. The active checkout
@@ -254,6 +257,19 @@ approval gate, not permission to add paid dependencies now.
 - Hosted browser coverage exercises defaults, unchanged saves, rejected batches
   and read-only access. SQL tests exercise effective toggles and their audit
   events. Audit history prevents tenant deletion until privileged retention
-  review, and the hosted fixture role cannot erase events. Default settings for
-  fixtures without events are removed with their organization.
+  review. Application roles cannot delete events under the versioned schema.
+  The [isolated fixture cleanup procedure](../e2e/AUTOMATION.md#cleanup-for-fixtures-with-capability-audit-events)
+  documents a temporary, isolated-project grant for effective settings tests.
+  Default settings for fixtures are removed with their organization.
 - Next milestone after F03 hosted sign-off is F04. D02 remains unapproved.
+
+- F03 remediation `b37ca89` preserves the original migration applied by CI
+  and revokes the unused organization-column UPDATE grants in a forward migration.
+  SQL tests verify effective helper permissions, fixture and Auth cleanup,
+  production-default audit retention, and both revocation lock orderings.
+  [Remediation CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46787525089)
+  passed 659 SQL assertions. Local validation passed 401 application and 12 repair
+  tests, formatting, lint, type checking, and build.
+- The isolated hosted ledger and schema showed F03 was absent. Development's
+  migration status could not be verified because the read-only CLI connection
+  timed out. No hosted migration or E2E run was performed during this review.
