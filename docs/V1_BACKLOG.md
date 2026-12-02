@@ -6,32 +6,22 @@
 - Phase 1 complete: blueprint sections 1–22 and Appendix A reviewed against the
   repository's routes, domain services, migrations, test coverage and
   [hosted automation contract](../e2e/AUTOMATION.md).
-- Development paused at owner request; the previous open-ended implementation
-  authority is superseded. This session only preserves progress and updates this record.
-- On `f/setup-environment`, the existing checkpoint `7823bd7` includes the
-  agreed backlog update and all three F02 files. The locally recorded upstream
-  matched that commit at inspection. F01 passed local validation at `2fb5267`.
-  Hosted verification of F01 and the unfinished F02 is pending.
-- Resume from [NEXT_SESSION.md](NEXT_SESSION.md) when the owner restarts development.
-- Next recommended bounded milestone: finish and validate the existing F02 mobile
-  online management journey, including shared hosted verification of F01/F02;
-  commit validated work on the development branch, then stop for owner review.
-  Do not start it during this preservation-only session.
-- Subsequent dependency: D01 contract/migration approval before F03. No new
-  migrations, permission changes, production deployment, paid services or
-  repository restructuring have been approved.
-- Baseline checks run this session: 377 application tests across 31 files and
-  12 repair tests passed. Historical hosted evidence is in AUTOMATION.md;
-  it is not a fresh validation of future changes.
+- F01 and F02 verified on 2026-12-01 at
+  `0aafb2063c12be9caf020a5286d9dceb7bc0c44b` on `f/setup-environment`.
+  [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311012)
+  and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311358)
+  passed. See the progress log for scope and evidence.
+- Stop for owner review after F02. F03 organization capability settings is the
+  next milestone. D01 contract and migration approval are required before F03
+  implementation.
 
 ## How to continue without reconstructing the conversation
 
 1. Work on **one bounded, meaningful milestone per session**, then stop for owner
    review. Read this checkpoint and AGENTS.md, inspect Git status, and read only
    relevant blueprint sections/source files. Do not repeat the full audit.
-2. For the next implementation session, preserve and review the F02 diff in `7823bd7`
-   before completing it. Use targeted tests during implementation and broader
-   validation at milestone completion. Record decisions and validation evidence.
+2. Use targeted tests during implementation and broader validation at milestone
+   completion. Record decisions and validation evidence.
 3. Use the existing hosted E2E automation when appropriate; inspect AUTOMATION.md
    and ignored runner state before starting. It requires a clean committed tree
    and the explicitly confirmed isolated project. Preserve completed evidence;
@@ -96,8 +86,8 @@ core described above is an implicit dependency. Approval IDs are defined below.
 
 | ID | End-to-end outcome / definition of done | Dependencies | Gate / status |
 | --- | --- | --- | --- |
-| F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Implemented; local checks passed; hosted pending |
-| F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Paused; partial implementation in `7823bd7`; browser verification pending |
+| F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
+| F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
 | F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Blocked D01; migration + security |
 | F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Blocked D02; schema + security |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
@@ -216,3 +206,25 @@ approval gate, not permission to add paid dependencies now.
   within that scope. F03 remains gated by D01: capability keys/dependencies,
   defaults/backfill, disabled-feature history policy and migration approval.
   Later D02–D14 remain unapproved and need not be decided for F02.
+
+### F01 and F02 validation — 2026-12-01
+
+- Kept the responsive styling and skip link from `7823bd7`. Commit `0aafb20`
+  checks account-page overflow, mobile primary save control height and visible
+  keyboard skip navigation in addition to the saved workflow assertions.
+- Two targeted local Chrome tests passed for the phone/desktop account handoff
+  and keyboard skip link. Final local formatting, lint, type checking, 378
+  application tests, 12 repair tests, and production build passed via the runner.
+- [Hosted E2E 46779311012](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311012)
+  passed 16 tests with one optional delivered-email test skipped. At 320 px,
+  the owner completed vehicle setup, mileage, maintenance and service, and
+  confirmed the next-due value and dashboard update. The read-only member saw
+  service history and received HTTP 403 on a write. All 15 fixture manifests
+  report completed cleanup. One of eight hosted runs and zero of three repair
+  attempts were consumed for this execution.
+- [Same-commit CI 46779311358](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311358)
+  passed, including database tenant isolation. Current evidence is in the
+  ignored automation directory. The earlier completed repair execution was
+  preserved intact under `.e2e-runs/automation-validated-44655972236/`.
+- F02 is complete. The next milestone is F03 after owner approval of the D01
+  capability contract and migration plan.
