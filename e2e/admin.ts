@@ -8,6 +8,38 @@ import { configuration } from "./environment.mjs";
 export type TestUser = { id: string; email: string; password: string };
 type UserRecord = Omit<TestUser, "password">;
 type OrganizationRecord = { name: string; ownerId: string; id?: string };
+type CapabilityEvent = Pick<
+  Database["public"]["Tables"]["organization_capability_events"]["Row"],
+  "organization_id" | "version" | "capability_key" | "actor_id"
+>;
+function sameCapabilityEvent(a: CapabilityEvent, b: CapabilityEvent) {
+  return (
+    a.organization_id === b.organization_id &&
+    a.version === b.version &&
+    a.capability_key === b.capability_key &&
+    a.actor_id === b.actor_id
+  );
+}
+function validCapabilityEvent(
+  value: unknown,
+  orgIds: string[],
+  userIds: string[],
+): value is CapabilityEvent {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.organization_id === "string" &&
+    orgIds.includes(row.organization_id) &&
+    typeof row.actor_id === "string" &&
+    userIds.includes(row.actor_id) &&
+    typeof row.version === "number" &&
+    Number.isSafeInteger(row.version) &&
+    row.version > 0 &&
+    (row.capability_key === "meters" ||
+      row.capability_key === "maintenance" ||
+      row.capability_key === "service")
+  );
+}
 type DeletionPlan = {
   organizationIds: string[];
   assetIds: string[];
@@ -17,6 +49,7 @@ type DeletionPlan = {
   templateIds?: string[];
   assignmentIds?: string[];
   maintenanceRevisionIds?: number[];
+  capabilityEvents?: CapabilityEvent[];
   serviceIds?: string[];
   serviceRevisionIds?: string[];
   serviceEffectIds?: string[];
@@ -288,6 +321,24 @@ export class Fixtures {
           "A test account has a membership outside this fixture; cleanup stopped.",
         );
     }
+    if (userIds.length) {
+      const {
+        data: writtenEvents,
+        error,
+        count,
+      } = await this.client
+        .from("organization_capability_events")
+        .select("organization_id", { count: "exact" })
+        .in("actor_id", userIds);
+      if (
+        error ||
+        count !== writtenEvents.length ||
+        writtenEvents.some((event) => !orgIds.includes(event.organization_id))
+      )
+        throw new Error(
+          "A test account has capability history outside this fixture; cleanup stopped.",
+        );
+    }
     if (orgIds.length) {
       const { data: assets, error } = await this.client
         .from("assets")
@@ -444,8 +495,29 @@ export class Fixtures {
         throw new Error(
           "Unexpected maintenance audit evidence; cleanup stopped.",
         );
+      const {
+        data: capabilityEvents,
+        error: capabilityEventError,
+        count,
+      } = await this.client
+        .from("organization_capability_events")
+        .select("organization_id,version,capability_key,actor_id", {
+          count: "exact",
+        })
+        .in("organization_id", orgIds);
+      if (
+        capabilityEventError ||
+        count !== capabilityEvents.length ||
+        capabilityEvents.some(
+          (event) => !validCapabilityEvent(event, orgIds, userIds),
+        )
+      )
+        throw new Error(
+          "Unexpected or incomplete capability audit evidence; cleanup stopped.",
+        );
       const inventory: DeletionPlan = {
         organizationIds: orgIds,
+        capabilityEvents,
         assetIds: assets.map((row) => row.id),
         meterIds: meters.map((row) => row.id),
         entryIds: entries.map((row) => row.id),
@@ -460,6 +532,18 @@ export class Fixtures {
       };
       if (this.manifest.deletionPlan) {
         const prior = this.manifest.deletionPlan;
+        // An older plan has no authorized capability event identities.
+        if (
+          capabilityEvents.some(
+            (event) =>
+              !(prior.capabilityEvents ?? []).some((saved) =>
+                sameCapabilityEvent(saved, event),
+              ),
+          )
+        )
+          throw new Error(
+            "Capability audit changed after cleanup started; manual review required.",
+          );
         for (const key of [
           "organizationIds",
           "assetIds",
@@ -515,6 +599,25 @@ export class Fixtures {
       // Delete only snapshot IDs with the verified tenant predicate as a second
       // boundary. New or unrelated records are never swept up by recovery.
       const plan = this.manifest.deletionPlan;
+      for (const event of plan.capabilityEvents ?? []) {
+        if (
+          !capabilityEvents.some((current) =>
+            sameCapabilityEvent(current, event),
+          )
+        )
+          continue;
+        const { error } = await this.client
+          .from("organization_capability_events")
+          .delete()
+          .eq("organization_id", event.organization_id)
+          .eq("version", event.version)
+          .eq("capability_key", event.capability_key)
+          .eq("actor_id", event.actor_id);
+        if (error)
+          throw new Error(
+            `Capability audit cleanup failed; retain manifest. Database error ${error.code}: ${error.message}`,
+          );
+      }
       for (const [table, ids] of [
         ["service_schedule_effects", plan.serviceEffectIds ?? []],
         ["service_revisions", plan.serviceRevisionIds ?? []],
@@ -694,6 +797,17 @@ export function validManifest(value: unknown): value is Manifest {
       (!Array.isArray(maintenanceRevisionIds) ||
         !maintenanceRevisionIds.every(
           (id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0,
+        ))
+    )
+      return false;
+    const capabilityEvents: unknown = Reflect.get(plan, "capabilityEvents");
+    const plannedOrganizations: unknown = Reflect.get(plan, "organizationIds");
+    if (
+      capabilityEvents !== undefined &&
+      (!Array.isArray(capabilityEvents) ||
+        !Array.isArray(plannedOrganizations) ||
+        !capabilityEvents.every((event) =>
+          validCapabilityEvent(event, plannedOrganizations, users),
         ))
     )
       return false;

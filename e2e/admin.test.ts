@@ -91,6 +91,7 @@ beforeEach(() => {
   );
   mocks.deleteUser.mockResolvedValue({ error: null });
   rows = {
+    organization_capability_events: [],
     organizations: [{ id: orgId, name: `${prefix}-organization` }],
     memberships: [{ organization_id: orgId, user_id: userId, role: "owner" }],
     assets: [{ id: assetId, name: `${prefix}-vehicle` }],
@@ -160,12 +161,17 @@ beforeEach(() => {
                   'update or delete on table "assets" violates foreign key constraint "example_asset_fkey" on table "example_dependency"',
               },
             }).then(resolve);
-          rows[table] = [];
+          if (table === "organization_capability_events") {
+            rows[table] = rows[table].filter(
+              (row) => !filters.every(([key, value]) => row[key] === value),
+            );
+          } else rows[table] = [];
           if (table === "meters" && lateMeter)
             rows.meters = [{ id: id(98), asset_id: assetId }];
         }
         return Promise.resolve({
           data: preflight ? [] : rows[table],
+          count: preflight ? 0 : rows[table]?.length,
           error: null,
         }).then(resolve);
       },
@@ -355,4 +361,75 @@ test("maintenance audit recovery IDs must be positive safe integers", async () =
       }),
     ).toBe(false);
   }
+});
+
+const auditEvent = {
+  organization_id: orgId,
+  version: 1,
+  capability_key: "service",
+  actor_id: userId,
+};
+
+test("removes only snapshotted capability events before deleting the fixture organization and user", async () => {
+  rows.organization_capability_events = [
+    auditEvent,
+    { ...auditEvent, capability_key: "maintenance" },
+  ];
+  await new Fixtures(runId, path).cleanup();
+  const auditDeletes = deletes.filter(
+    (entry) => entry.table === "organization_capability_events",
+  );
+  expect(auditDeletes).toHaveLength(2);
+  expect(auditDeletes[0].filters).toEqual(Object.entries(auditEvent));
+  expect(auditDeletes[1].filters).toEqual(
+    Object.entries({ ...auditEvent, capability_key: "maintenance" }),
+  );
+  expect(deletes[0].table).toBe("organization_capability_events");
+  expect(rows.organization_capability_events).toEqual([]);
+  expect(mocks.deleteUser).toHaveBeenCalledWith(userId);
+  expect(JSON.parse(files[path]).cleaned).toBe(true);
+});
+
+test("foreign capability actors and events outside the fixture stop cleanup before deletion", async () => {
+  rows.organization_capability_events = [
+    { ...auditEvent, organization_id: id(99) },
+  ];
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "capability history outside this fixture",
+  );
+  rows.organization_capability_events = [{ ...auditEvent, actor_id: id(99) }];
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "capability audit evidence",
+  );
+  expect(deletes).toEqual([]);
+});
+
+test("permission failure retains the exact capability cleanup plan and rejects late events", async () => {
+  rows.organization_capability_events = [auditEvent];
+  failedTable = "organization_capability_events";
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Capability audit cleanup failed",
+  );
+  expect(deletes.map(({ table }) => table)).toEqual([
+    "organization_capability_events",
+  ]);
+  const manifest = JSON.parse(files[path]);
+  expect(manifest.deletionPlan.capabilityEvents).toEqual([auditEvent]);
+  expect(validManifest(manifest)).toBe(true);
+  expect(
+    validManifest({
+      ...manifest,
+      deletionPlan: {
+        ...manifest.deletionPlan,
+        capabilityEvents: [{ ...auditEvent, actor_id: id(99) }],
+      },
+    }),
+  ).toBe(false);
+  expect(mocks.deleteUser).not.toHaveBeenCalled();
+  rows.organization_capability_events.push({ ...auditEvent, version: 2 });
+  deletes.length = 0;
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Capability audit changed after cleanup started",
+  );
+  expect(deletes).toEqual([]);
 });

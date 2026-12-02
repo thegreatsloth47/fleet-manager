@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
 set local search_path = public, extensions;
-select plan(6);
+select plan(12);
 
 -- Connect to the disposable Supabase container on the same Docker network
 -- used by pg_prove. Loopback uses trust, which dblink disallows for this role.
@@ -77,6 +77,39 @@ select * from dblink_get_result('domain', false) as result(id uuid);
 select ok(position('Organization capability is disabled: meters' in dblink_error_message('domain')) > 0, 'Waiting writer sees the committed disabled state');
 select * from dblink_get_result('domain', false) as result(id uuid);
 select is((select count(*) from public.meter_entries where organization_id='65000000-0000-4000-8000-000000000002'), 0::bigint, 'The blocked command did not leave a meter entry');
+
+-- Revocation updates only the membership row. Exercise both orderings
+-- against settings, which locks organization first, then membership.
+insert into capability_test_commands values
+  ('settings', $remote$select public.save_organization_capabilities(
+    '65000000-0000-4000-8000-000000000002', 1, '{"service":false}'
+  )$remote$),
+  ('revoke', $remote$update public.memberships set status='revoked'
+    where organization_id='65000000-0000-4000-8000-000000000002'
+    and user_id='65000000-0000-4000-8000-000000000001'
+    returning status$remote$);
+select dblink_exec('domain', 'reset role');
+select dblink_exec('config', 'begin');
+select is(result.version, 2, 'Settings has the membership locked until commit')
+from dblink('config', (select statement from capability_test_commands where name = 'settings')) as result(version integer);
+select dblink_exec('domain', 'begin');
+select dblink_send_query('domain', (select statement from capability_test_commands where name = 'revoke'));
+select ok(pg_temp.wait_for_capability_lock('domain', 'config'), 'Revocation waits for the in-flight settings write');
+select dblink_exec('config', 'rollback');
+select is(result.status, 'revoked', 'Revocation succeeds after settings releases its lock')
+from dblink_get_result('domain') as result(status text);
+select * from dblink_get_result('domain') as result(status text);
+select dblink_exec('domain', 'rollback');
+
+select dblink_exec('domain', 'begin');
+select * from dblink('domain', (select statement from capability_test_commands where name = 'revoke')) as result(status text);
+select dblink_send_query('config', (select statement from capability_test_commands where name = 'settings'));
+select ok(pg_temp.wait_for_capability_lock('config', 'domain'), 'Settings waits for the revoker instead of using the stale membership');
+select dblink_exec('domain', 'commit');
+select * from dblink_get_result('config', false) as result(version integer);
+select ok(position('Organization management access required' in dblink_error_message('config')) > 0, 'Waiting editor loses access after revocation commits');
+select * from dblink_get_result('config', false) as result(version integer);
+select is((select capability_version from public.organizations where id='65000000-0000-4000-8000-000000000002'),1,'Rejected settings did not advance the version');
 
 -- Explicit removal by database owner is limited to this disposable test fixture.
 -- Application and service roles have no permission to erase these events.
