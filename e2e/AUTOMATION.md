@@ -66,8 +66,9 @@ assertions are only application-defect candidates, not certain diagnoses.
 ## Cleanup for fixtures with capability audit events
 
 Capability audit events block organization deletion. The versioned migrations
-deny audit deletion to application roles on every project. The existing
-no-op settings browser test produces no events and needs no extra grant.
+deny audit deletion to application roles on every project. The capability
+settings browser test changes a fixture's service setting and produces one
+event, so it needs the temporary isolated-project grant below.
 
 Before a hosted exercise that deliberately creates capability events, the
 owner must select the **isolated** `fleetfalcon-e2e` project
