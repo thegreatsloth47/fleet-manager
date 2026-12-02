@@ -2,6 +2,7 @@ import { resolveOrganizationPage } from "@/modules/organizations/page-access";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getAccessibleOrganizations } from "@/modules/organizations/queries";
+import { getOrganizationCapabilitySettings } from "@/modules/organizations/capability-service";
 import { getVehicles } from "@/modules/assets/queries";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +20,13 @@ export default async function VehiclesPage({
   const result = await getVehicles(organizationId, { archived });
   if (result.status === 401) redirect("/auth");
   if (result.status === 404 || result.status === 400) notFound();
-  const organization = result.data
-    ? await getAccessibleOrganizations(organizationId)
-    : undefined;
+  const [organization, capabilityResult] = result.data
+    ? await Promise.all([
+        getAccessibleOrganizations(organizationId),
+        getOrganizationCapabilitySettings(organizationId),
+      ])
+    : [];
+  const maintenanceEnabled = capabilityResult?.data?.settings.maintenance;
   const path = `/${organizationSlug}/vehicles`;
   return (
     <main>
@@ -31,7 +36,9 @@ export default async function VehiclesPage({
         <Link href={`/${organizationSlug}/dashboard`}>Dashboard</Link>
         {" · "}
         <Link href={`/${organizationSlug}/maintenance`}>
-          Maintenance templates
+          {maintenanceEnabled
+            ? "Maintenance templates"
+            : "Maintenance template history"}
         </Link>
         {" · "}
         <Link href="/account">Account</Link>

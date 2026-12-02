@@ -1,4 +1,6 @@
 import "server-only";
+import { loadCapabilitySettings } from "@/modules/organizations/capability-service";
+import type { CapabilitySettings } from "@/modules/organizations/capabilities";
 import { authorizeVehicles } from "@/modules/assets/access";
 import {
   maintenanceState,
@@ -20,6 +22,7 @@ export type MaintenanceItem = Assignment &
     observedAt: string | null;
   };
 export type MaintenanceOverview = {
+  capabilities: CapabilitySettings;
   templates: Template[];
   items: MaintenanceItem[];
   alerts: MaintenanceItem[];
@@ -45,7 +48,7 @@ export async function getMaintenance(
   if (assetId && !validId(assetId))
     return { status: 400, error: "Invalid vehicle ID." };
   const db = access.data.supabase;
-  const [templates, assignments, assets, usage, organization] =
+  const [templates, assignments, assets, usage, organization, capabilities] =
     await Promise.all([
       db
         .from("maintenance_templates")
@@ -67,6 +70,7 @@ export async function getMaintenance(
         .select("name,timezone")
         .eq("id", organizationId)
         .single(),
+      loadCapabilitySettings(db, organizationId),
     ]);
   if (
     templates.error ||
@@ -78,6 +82,7 @@ export async function getMaintenance(
     !assignments.data ||
     !assets.data ||
     !usage.data ||
+    !capabilities ||
     !organization.data
   )
     return { status: 500, error: "Unable to load maintenance." };
@@ -119,7 +124,12 @@ export async function getMaintenance(
   }
   const alerts = items
     .filter(
-      (i) => !i.archived && i.enabled && !i.paused && i.status !== "Not due",
+      (i) =>
+        capabilities.maintenance &&
+        !i.archived &&
+        i.enabled &&
+        !i.paused &&
+        i.status !== "Not due",
     )
     .sort(
       (a, b) =>
@@ -132,7 +142,7 @@ export async function getMaintenance(
   for (const asset of assets.data.filter(
     (a) => !a.archived_at && (!assetId || a.id === assetId),
   )) {
-    if (!usage.data.some((m) => m.asset_id === asset.id))
+    if (capabilities.meters && !usage.data.some((m) => m.asset_id === asset.id))
       warnings.push({
         assetId: asset.id,
         name: asset.name,
@@ -140,7 +150,10 @@ export async function getMaintenance(
           "Record starting mileage. You can still track service by date.",
         page: "mileage",
       });
-    if (!assignments.data.some((a) => a.asset_id === asset.id))
+    if (
+      capabilities.maintenance &&
+      !assignments.data.some((a) => a.asset_id === asset.id)
+    )
       warnings.push({
         assetId: asset.id,
         name: asset.name,
@@ -151,6 +164,7 @@ export async function getMaintenance(
   return {
     status: 200,
     data: {
+      capabilities,
       templates: templates.data,
       items,
       alerts,
@@ -181,6 +195,11 @@ export async function saveMaintenance(
     payload: parsed.data,
   });
   if (error) {
+    if (error.code === "PT403")
+      return {
+        status: 403,
+        error: "Maintenance is disabled in organization settings.",
+      };
     if (error.code === "42501")
       return { status: 403, error: "Maintenance management access required." };
     if (error.code === "P0002")

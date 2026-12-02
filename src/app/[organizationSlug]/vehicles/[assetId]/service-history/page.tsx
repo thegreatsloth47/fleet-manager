@@ -20,15 +20,22 @@ export default async function ServicePage({
         <p role="alert">{result.error}</p>
       </main>
     );
+  const { capabilities } = result.data.maintenance;
   const vehicle = `/${organizationSlug}/vehicles/${assetId}`;
   return (
     <main>
       <p>
         <Link href={vehicle}>Vehicle details</Link>
         {" · "}
-        <Link href={`${vehicle}/maintenance`}>Maintenance schedules</Link>
+        <Link href={`${vehicle}/maintenance`}>
+          {capabilities.maintenance
+            ? "Maintenance schedules"
+            : "Maintenance schedule history"}
+        </Link>
         {" · "}
-        <Link href={`${vehicle}/mileage`}>Mileage</Link>
+        <Link href={`${vehicle}/mileage`}>
+          {capabilities.meters ? "Mileage" : "Mileage history"}
+        </Link>
       </p>
       <h1>{result.data.maintenance.vehicleName} — Service history</h1>
       <ServicePanel

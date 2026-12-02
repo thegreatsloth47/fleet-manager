@@ -20,7 +20,7 @@ export default async function DashboardPage({
         <p role="alert">{result.error}</p>
       </main>
     );
-  const { alerts, warnings, today } = result.data;
+  const { alerts, warnings, today, capabilities } = result.data;
   return (
     <main>
       <p>
@@ -29,45 +29,59 @@ export default async function DashboardPage({
         <Link href={`/${organizationSlug}/vehicles`}>Vehicles</Link>
         {" · "}
         <Link href={`/${organizationSlug}/maintenance`}>
-          Maintenance templates
+          {capabilities.maintenance
+            ? "Maintenance templates"
+            : "Maintenance template history"}
+        </Link>
+        {" · "}
+        <Link href={`/${organizationSlug}/capabilities`}>
+          Organization capabilities
         </Link>
         {" · "}
         <Link href="/account">Account</Link>
       </p>
       <p>{result.data.organizationName}</p>
       <h1>Dashboard</h1>
-      <p>
-        Maintenance due as of {today}, using your organization’s local date and
-        latest recorded mileage.
-      </p>
-      <dl>
-        {(["Overdue", "Due", "Upcoming"] as const).map((status) => (
-          <div key={status}>
-            <dt>{status}</dt>
-            <dd>{alerts.filter((i) => i.status === status).length}</dd>
-          </div>
-        ))}
-      </dl>
-      <h2>Needs attention</h2>
-      {!alerts.length && <p>No active maintenance alerts.</p>}
-      <ol>
-        {alerts.map((item) => (
-          <li key={item.id}>
-            <h3>
-              <Link href={`/${organizationSlug}/vehicles/${item.asset_id}`}>
-                {item.vehicleName}
-              </Link>
-              {" — "}
-              <Link
-                href={`/${organizationSlug}/vehicles/${item.asset_id}/maintenance`}
-              >
-                {item.name}
-              </Link>
-            </h3>
-            <MaintenanceStatus item={item} />
-          </li>
-        ))}
-      </ol>
+      {capabilities.maintenance ? (
+        <>
+          <p>
+            Maintenance due as of {today}, using your organization’s local date
+            and latest recorded mileage.
+          </p>
+          <dl>
+            {(["Overdue", "Due", "Upcoming"] as const).map((status) => (
+              <div key={status}>
+                <dt>{status}</dt>
+                <dd>{alerts.filter((i) => i.status === status).length}</dd>
+              </div>
+            ))}
+          </dl>
+          <h2>Needs attention</h2>
+          {!alerts.length && <p>No active maintenance alerts.</p>}
+          <ol>
+            {alerts.map((item) => (
+              <li key={item.id}>
+                <h3>
+                  <Link href={`/${organizationSlug}/vehicles/${item.asset_id}`}>
+                    {item.vehicleName}
+                  </Link>
+                  {" — "}
+                  <Link
+                    href={`/${organizationSlug}/vehicles/${item.asset_id}/maintenance`}
+                  >
+                    {item.name}
+                  </Link>
+                </h3>
+                <MaintenanceStatus item={item} />
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : (
+        <p>
+          Maintenance is disabled. Historical schedules are still available.
+        </p>
+      )}
       {!!warnings.length && (
         <section>
           <h2>Finish setup</h2>

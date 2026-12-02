@@ -24,6 +24,8 @@ export default async function MaintenancePage({
         <p role="alert">{result.error}</p>
       </main>
     );
+  const { capabilities } = result.data;
+  const canManage = result.data.canManage && capabilities.maintenance;
   const vehicleId = (await searchParams)?.vehicle;
   const vehicleResult = vehicleId
     ? await getVehicles(organizationId, { assetId: vehicleId })
@@ -51,7 +53,11 @@ export default async function MaintenancePage({
         <Link href={`/${organizationSlug}/vehicles`}>Vehicles</Link>
       </p>
       <p>{result.data.organizationName}</p>
-      <h1>Maintenance templates</h1>
+      <h1>
+        {capabilities.maintenance
+          ? "Maintenance templates"
+          : "Maintenance template history"}
+      </h1>
       {vehicle && (
         <p>
           <Link
@@ -61,15 +67,17 @@ export default async function MaintenancePage({
           </Link>
         </p>
       )}
-      <p>
-        Set how often a service is needed, then add it to a vehicle’s
-        maintenance schedules. When editing a template, choose future schedules
-        only or also update linked schedules. Customized schedules and archived
-        vehicles keep their settings. Disabling a template hides alerts for its
-        schedules without changing when service is due.
-      </p>
-      {!result.data.canManage && <p>Maintenance is read-only.</p>}
-      {result.data.canManage && (
+      {capabilities.maintenance && (
+        <p>
+          Set how often a service is needed, then add it to a vehicle’s
+          maintenance schedules. When editing a template, choose future
+          schedules only or also update linked schedules. Customized schedules
+          and archived vehicles keep their settings. Disabling a template hides
+          alerts for its schedules without changing when service is due.
+        </p>
+      )}
+      {!canManage && <p>Maintenance is read-only.</p>}
+      {canManage && (
         <section id="new-template">
           <MaintenanceForm organizationId={organizationId} />
         </section>
@@ -86,7 +94,7 @@ export default async function MaintenancePage({
               `Every ${t.time_interval} ${t.time_unit}. `}
             Upcoming {t.upcoming_percent}%; due {t.due_percent}%.
           </p>
-          {result.data!.canManage && (
+          {canManage && (
             <details>
               <summary>Edit template</summary>
               <MaintenanceForm

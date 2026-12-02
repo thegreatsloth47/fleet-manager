@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { loadCapabilitySettings } from "@/modules/organizations/capability-service";
+import type { CapabilitySettings } from "@/modules/organizations/capabilities";
 import { getVehicles } from "@/modules/assets/queries";
 import {
   parseMeterCommand,
@@ -13,6 +15,7 @@ export async function getMileage(
 ): Promise<
   MeterResult<{
     history: MeterHistory[];
+    capabilities: CapabilitySettings;
     canManage: boolean;
     vehicleName: string;
   }>
@@ -20,19 +23,25 @@ export async function getMileage(
   const vehicle = await getVehicles(organizationId, { assetId });
   if (!vehicle.data) return vehicle;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("meter_history", {
-    target_organization_id: organizationId,
-    target_asset_id: assetId,
-  });
-  if (error || !data)
+  const [{ data, error }, capabilities] = await Promise.all([
+    supabase.rpc("meter_history", {
+      target_organization_id: organizationId,
+      target_asset_id: assetId,
+    }),
+    loadCapabilitySettings(supabase, organizationId),
+  ]);
+  if (error || !data || !capabilities)
     return { status: 500, error: "Unable to load mileage history." };
   return {
     status: 200,
     data: {
       history: data,
+      capabilities,
       vehicleName: vehicle.data.vehicles[0].name,
       canManage:
-        vehicle.data.canManage && !vehicle.data.vehicles[0].archived_at,
+        capabilities.meters &&
+        vehicle.data.canManage &&
+        !vehicle.data.vehicles[0].archived_at,
     },
   };
 }
@@ -57,6 +66,11 @@ export async function recordMileage(
     payload: parsed.data,
   });
   if (error) {
+    if (error.code === "PT403")
+      return {
+        status: 403,
+        error: "Mileage is disabled in organization settings.",
+      };
     if (error.code === "42501")
       return { status: 403, error: "Mileage management access required." };
     if (error.code === "P0002")

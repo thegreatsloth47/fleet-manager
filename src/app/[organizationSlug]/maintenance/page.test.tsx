@@ -25,6 +25,13 @@ beforeEach(() => {
   mocks.maintenance.mockResolvedValue({
     status: 200,
     data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
       templates: [],
       items: [],
       warnings: [],
@@ -35,7 +42,16 @@ beforeEach(() => {
   });
   mocks.vehicles.mockResolvedValue({
     status: 200,
-    data: { vehicles: [{ id: "van", name: "Van A" }] },
+    data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
+      vehicles: [{ id: "van", name: "Van A" }],
+    },
   });
 });
 test("templates retain vehicle context only through the authorized vehicle query", async () => {
@@ -77,6 +93,13 @@ test("empty vehicle schedules link directly to template creation and related pag
   mocks.maintenance.mockResolvedValue({
     status: 200,
     data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
       templates: [],
       items: [],
       warnings: [],

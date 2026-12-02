@@ -325,6 +325,7 @@ export type Database = {
           slug: string;
           status: string;
           timezone: string;
+          capability_version: number;
           created_at: string;
         };
         Insert: {
@@ -332,6 +333,7 @@ export type Database = {
           name: string;
           status?: string;
           timezone?: string;
+          capability_version?: number;
           created_at?: string;
         };
         Update: {
@@ -339,9 +341,74 @@ export type Database = {
           name?: string;
           status?: string;
           timezone?: string;
+          capability_version?: number;
           created_at?: string;
         };
         Relationships: [];
+      };
+      organization_capabilities: {
+        Row: {
+          organization_id: string;
+          capability_key: string;
+          enabled: boolean;
+        };
+        Insert: {
+          organization_id: string;
+          capability_key: string;
+          enabled: boolean;
+        };
+        Update: {
+          organization_id?: string;
+          capability_key?: string;
+          enabled?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_capabilities_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      organization_capability_events: {
+        Row: {
+          organization_id: string;
+          capability_key: string;
+          version: number;
+          actor_id: string;
+          previous_enabled: boolean;
+          new_enabled: boolean;
+          recorded_at: string;
+        };
+        Insert: {
+          organization_id: string;
+          capability_key: string;
+          version: number;
+          actor_id: string;
+          previous_enabled: boolean;
+          new_enabled: boolean;
+          recorded_at?: string;
+        };
+        Update: {
+          organization_id?: string;
+          capability_key?: string;
+          version?: number;
+          actor_id?: string;
+          previous_enabled?: boolean;
+          new_enabled?: boolean;
+          recorded_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_capability_events_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       memberships: {
         Row: {
@@ -378,6 +445,25 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      organization_capability_settings: {
+        Args: { target_organization_id: string };
+        Returns: {
+          version: number;
+          active: boolean;
+          meters: boolean;
+          maintenance: boolean;
+          service: boolean;
+        }[];
+      };
+      save_organization_capabilities: {
+        Args: {
+          target_organization_id: string;
+          expected_version: number;
+          changes: Json;
+        };
+        Returns: number;
+      };
+
       save_service: {
         Args: {
           target_organization_id: string;

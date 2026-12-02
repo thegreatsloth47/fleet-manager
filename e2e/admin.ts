@@ -111,6 +111,8 @@ export class Fixtures {
     for (const table of [
       "organizations",
       "memberships",
+      "organization_capabilities",
+      "organization_capability_events",
       "assets",
       "vehicle_profiles",
       "meters",

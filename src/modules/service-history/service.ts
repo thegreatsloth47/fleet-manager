@@ -108,6 +108,12 @@ export async function saveService(
     payload: parsed.data,
   });
   if (error) {
+    if (error.code === "PT403")
+      return {
+        status: 403,
+        error:
+          "This change requires service history, mileage, or maintenance to be enabled in organization settings.",
+      };
     if (error.code === "42501")
       return { status: 403, error: "Service management access required." };
     if (error.code === "P0002")

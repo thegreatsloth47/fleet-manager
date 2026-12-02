@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   maintenance: vi.fn(),
 }));
+vi.mock("@/modules/organizations/capability-service", () => ({
+  getOrganizationCapabilitySettings: async () => ({
+    data: { settings: { maintenance: true } },
+  }),
+}));
 vi.mock("@/modules/organizations/queries", () => ({
   getAccessibleOrganizations: mocks.organizations,
 }));
@@ -58,7 +63,19 @@ beforeEach(() => {
     status: 200,
     body: { organizations: [{ name: "Acme Fleet" }] },
   });
-  mocks.maintenance.mockResolvedValue({ status: 200, data: { items: [] } });
+  mocks.maintenance.mockResolvedValue({
+    status: 200,
+    data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
+      items: [],
+    },
+  });
   mocks.get.mockResolvedValue({
     status: 200,
     data: { vehicles: [vehicle], canManage: true },

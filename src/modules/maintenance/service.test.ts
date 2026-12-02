@@ -22,6 +22,13 @@ const input = {
   enabled: true,
 };
 const template = { ...input, version: 1, organization_id: org };
+const enabled = {
+  version: 0,
+  active: true,
+  meters: true,
+  maintenance: true,
+  service: true,
+};
 let rows: Record<string, { data: unknown; error: unknown }>;
 const queries: Record<string, { eq: ReturnType<typeof vi.fn> }> = {};
 beforeEach(() => {
@@ -50,7 +57,10 @@ beforeEach(() => {
     queries[table] = query;
     return query;
   });
-  mocks.rpc.mockResolvedValue({ data: [], error: null });
+  mocks.rpc.mockImplementation(async (name: string) => ({
+    data: name === "organization_capability_settings" ? [enabled] : [],
+    error: null,
+  }));
   mocks.authorize.mockResolvedValue({
     status: 200,
     data: { supabase: { from: mocks.from, rpc: mocks.rpc }, canManage: true },
@@ -127,12 +137,19 @@ test("dashboard orders actionable items and excludes archived, paused and disabl
     { ...base, id: "archived", asset_id: "archived" },
     { ...base, id: "later", next_due_usage: 12000 },
   ];
-  mocks.rpc.mockResolvedValue({
-    data: [
-      { asset_id: asset, accumulated: "10000", observed_at: "2026-01-01" },
-    ],
+  mocks.rpc.mockImplementation(async (name: string) => ({
+    data:
+      name === "organization_capability_settings"
+        ? [enabled]
+        : [
+            {
+              asset_id: asset,
+              accumulated: "10000",
+              observed_at: "2026-01-01",
+            },
+          ],
     error: null,
-  });
+  }));
   const result = await getMaintenance(org);
   expect(result.data?.alerts.map((i) => i.id)).toEqual([
     "overdue",
@@ -149,6 +166,7 @@ test("archived vehicle pages are read-only; query failures do not become empty h
   expect((await getMaintenance(org)).status).toBe(500);
 });
 test.each([
+  ["PT403", 403],
   ["42501", 403],
   ["P0002", 404],
   ["23505", 409],
@@ -187,4 +205,26 @@ test("explicit propagation passes the confirmed schedule versions through the au
   expect((await saveMaintenance(org, null, command)).error).toContain(
     "baseline",
   );
+});
+
+test("disabled maintenance and mileage retain schedules without active alerts or setup actions", async () => {
+  rows.maintenance_assignments.data = [
+    {
+      ...template,
+      asset_id: asset,
+      template_id: org,
+      next_due_date: "2020-01-01",
+    },
+  ];
+  mocks.rpc.mockImplementation(async (name: string) => ({
+    data:
+      name === "organization_capability_settings"
+        ? [{ ...enabled, meters: false, maintenance: false }]
+        : [],
+    error: null,
+  }));
+  const result = await getMaintenance(org);
+  expect(result.data?.items).toHaveLength(1);
+  expect(result.data?.alerts).toEqual([]);
+  expect(result.data?.warnings).toEqual([]);
 });

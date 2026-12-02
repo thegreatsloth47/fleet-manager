@@ -26,6 +26,7 @@ export default async function VehiclePage({
     );
   const vehicle = result.data.vehicles[0];
   const maintenance = await getMaintenance(organizationId, assetId);
+  const capabilities = maintenance.data?.capabilities;
   return (
     <main>
       <p>
@@ -42,18 +43,24 @@ export default async function VehiclePage({
       <h1>{vehicle.name}</h1>
       <p>
         <Link href={`/${organizationSlug}/vehicles/${assetId}/mileage`}>
-          Mileage
+          {capabilities?.meters ? "Mileage" : "Mileage history"}
         </Link>
         {" · "}
         <Link href={`/${organizationSlug}/vehicles/${assetId}/service-history`}>
-          Service history
+          {capabilities?.service
+            ? "Service history"
+            : "Service history (read-only)"}
         </Link>
       </p>
       <section>
-        <h2>Maintenance</h2>
+        <h2>
+          {capabilities?.maintenance ? "Maintenance" : "Maintenance history"}
+        </h2>
         <p>
           <Link href={`/${organizationSlug}/vehicles/${assetId}/maintenance`}>
-            Maintenance schedules
+            {capabilities?.maintenance
+              ? "Maintenance schedules"
+              : "Maintenance schedule history"}
           </Link>
         </p>
         {maintenance.error && <p role="alert">{maintenance.error}</p>}
@@ -63,7 +70,10 @@ export default async function VehiclePage({
         {maintenance.data?.items.map((item) => (
           <div key={item.id}>
             <h3>{item.name}</h3>
-            <MaintenanceStatus item={item} />
+            <MaintenanceStatus
+              item={item}
+              historical={!capabilities?.maintenance}
+            />
           </div>
         ))}
       </section>

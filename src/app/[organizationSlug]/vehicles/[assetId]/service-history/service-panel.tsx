@@ -53,7 +53,11 @@ export default function ServicePanel({
   } | null>(null);
   const record = selection?.record;
   const voiding = selection?.voiding ?? false;
-  const { canManage, today, items } = history.maintenance;
+  const { capabilities, today, items } = history.maintenance;
+  const canManage = history.maintenance.canManage && capabilities.service;
+  const frozenSchedule =
+    !capabilities.maintenance && !!record?.schedule_ids.length;
+  const frozenMileage = !capabilities.meters && record?.total_distance != null;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -158,6 +162,7 @@ export default function ServicePanel({
                     <label>
                       Service date{" "}
                       <input
+                        readOnly={frozenSchedule || frozenMileage}
                         name="service_date"
                         type="date"
                         required
@@ -215,16 +220,19 @@ export default function ServicePanel({
                         min="0"
                         max="999999999.9"
                         step="0.1"
-                        disabled={!history.unit}
+                        disabled={!history.unit && !frozenMileage}
+                        readOnly={!capabilities.meters || frozenSchedule}
                         defaultValue={record?.total_distance ?? ""}
                         aria-describedby="service-distance-help"
                       />
                     </label>
                   </p>
                   <p id="service-distance-help">
-                    Leave blank if unknown. Use total distance including
-                    previous odometers. Known distance requires a starting
-                    mileage baseline on or before the service date.
+                    {!capabilities.meters
+                      ? "Mileage is disabled. Existing distance is preserved."
+                      : frozenSchedule
+                        ? "Maintenance is disabled. Existing schedule effects are preserved."
+                        : "Leave blank if unknown. Known distance requires a starting mileage baseline on or before the service date."}
                   </p>
                   <p>
                     <label>
@@ -236,39 +244,53 @@ export default function ServicePanel({
                       />
                     </label>
                   </p>
-                  <fieldset>
-                    <legend>Maintenance schedules satisfied</legend>
-                    <p>
-                      Select only the work this service completed. Distance and
-                      combined schedules require valid total distance. Older
-                      service cannot overwrite later maintenance.
-                    </p>
-                    {items
-                      .filter(
-                        (item) =>
-                          (item.enabled && !item.paused) ||
-                          record?.schedule_ids.includes(item.id),
-                      )
-                      .map((item) => (
-                        <p key={item.id}>
-                          <label>
-                            <input
-                              type="checkbox"
-                              name="schedule_ids"
-                              value={item.id}
-                              defaultChecked={
-                                record?.schedule_ids.includes(item.id) ?? false
-                              }
-                            />{" "}
-                            {item.name}
-                            {!item.enabled || item.paused
-                              ? " (paused or disabled; remove to change service effects)"
-                              : ""}
-                          </label>
-                        </p>
-                      ))}
-                    {!items.length && <p>No maintenance schedules assigned.</p>}
-                  </fieldset>
+                  {capabilities.maintenance ? (
+                    <fieldset>
+                      <legend>Maintenance schedules satisfied</legend>
+                      <p>
+                        Select only the work this service completed. Distance
+                        and combined schedules require valid total distance.
+                        Older service cannot overwrite later maintenance.
+                      </p>
+                      {items
+                        .filter(
+                          (item) =>
+                            (item.enabled && !item.paused) ||
+                            record?.schedule_ids.includes(item.id),
+                        )
+                        .map((item) => (
+                          <p key={item.id}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                name="schedule_ids"
+                                value={item.id}
+                                defaultChecked={
+                                  record?.schedule_ids.includes(item.id) ??
+                                  false
+                                }
+                              />{" "}
+                              {item.name}
+                              {!item.enabled || item.paused
+                                ? " (paused or disabled; remove to change service effects)"
+                                : ""}
+                            </label>
+                          </p>
+                        ))}
+                      {!items.length && (
+                        <p>No maintenance schedules assigned.</p>
+                      )}
+                    </fieldset>
+                  ) : (
+                    record?.schedule_ids.map((id) => (
+                      <input
+                        key={id}
+                        type="hidden"
+                        name="schedule_ids"
+                        value={id}
+                      />
+                    ))
+                  )}
                 </>
               )}
               {record && (
@@ -327,12 +349,14 @@ export default function ServicePanel({
               >
                 Edit service
               </button>{" "}
-              <button
-                disabled={pending}
-                onClick={() => setSelection({ record: row, voiding: true })}
-              >
-                Void service
-              </button>
+              {(capabilities.maintenance || !row.schedule_ids.length) && (
+                <button
+                  disabled={pending}
+                  onClick={() => setSelection({ record: row, voiding: true })}
+                >
+                  Void service
+                </button>
+              )}
             </p>
           )}
           <details>

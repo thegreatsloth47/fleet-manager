@@ -37,6 +37,13 @@ test("an empty attention list still displays actionable setup gaps", async () =>
   mocks.query.mockResolvedValue({
     status: 200,
     data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
       alerts: [],
       today: "2026-09-24",
       warnings: [
@@ -61,6 +68,13 @@ test.each([true, false])(
     mocks.query.mockResolvedValue({
       status: 200,
       data: {
+        capabilities: {
+          version: 0,
+          active: true,
+          meters: true,
+          maintenance: true,
+          service: true,
+        },
         alerts: [],
         today: "2026-09-24",
         organizationName: "Acme Fleet",

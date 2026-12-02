@@ -19,7 +19,21 @@ beforeEach(() => {
     status: 200,
     data: { vehicles: [{ name: "Van", archived_at: null }], canManage: true },
   });
-  mocks.rpc.mockResolvedValue({ data: [], error: null });
+  mocks.rpc.mockImplementation(async (name: string) => ({
+    data:
+      name === "organization_capability_settings"
+        ? [
+            {
+              version: 0,
+              active: true,
+              meters: true,
+              maintenance: true,
+              service: true,
+            },
+          ]
+        : [],
+    error: null,
+  }));
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -144,4 +158,27 @@ test("unexpected meter failures retain diagnostic context only in server logs", 
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
     "private",
   );
+});
+
+test("disabled mileage keeps accessible history but removes mutation controls", async () => {
+  const history = [{ id: "historical-entry" }];
+  mocks.rpc.mockImplementation(async (name: string) => ({
+    data:
+      name === "organization_capability_settings"
+        ? [
+            {
+              version: 1,
+              active: true,
+              meters: false,
+              maintenance: false,
+              service: true,
+            },
+          ]
+        : history,
+    error: null,
+  }));
+  expect((await getMileage("org", "asset")).data).toMatchObject({
+    canManage: false,
+    history,
+  });
 });

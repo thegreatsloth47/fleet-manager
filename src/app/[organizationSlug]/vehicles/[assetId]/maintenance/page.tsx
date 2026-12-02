@@ -21,7 +21,8 @@ export default async function VehicleMaintenancePage({
         <p role="alert">{result.error}</p>
       </main>
     );
-  const { items, templates, canManage, warnings } = result.data;
+  const { items, templates, capabilities, warnings } = result.data;
+  const canManage = result.data.canManage && capabilities.maintenance;
   const available = templates.filter(
     (t) => t.enabled && !items.some((i) => i.template_id === t.id),
   );
@@ -35,11 +36,13 @@ export default async function VehicleMaintenancePage({
         <Link href={`/${organizationSlug}/dashboard`}>Dashboard</Link>
         {" · "}
         <Link href={`/${organizationSlug}/maintenance?vehicle=${assetId}`}>
-          Maintenance templates
+          {capabilities.maintenance
+            ? "Maintenance templates"
+            : "Maintenance template history"}
         </Link>
         {" · "}
         <Link href={`/${organizationSlug}/vehicles/${assetId}/mileage`}>
-          Mileage
+          {capabilities.meters ? "Mileage" : "Mileage history"}
         </Link>
         {" · "}
         <Link href={`/${organizationSlug}/vehicles`}>Vehicles</Link>
@@ -48,16 +51,18 @@ export default async function VehicleMaintenancePage({
       </p>
       <h1>{result.data.vehicleName} — Maintenance schedules</h1>
       {!canManage && <p>Maintenance is read-only.</p>}
-      {warnings
-        .filter((w) => w.page === "mileage")
-        .map((w) => (
-          <p key={w.message}>{w.message}</p>
-        ))}
+      {capabilities.maintenance &&
+        warnings
+          .filter((w) => w.page === "mileage")
+          .map((w) => <p key={w.message}>{w.message}</p>)}
       {!items.length && <p>No maintenance schedules assigned.</p>}
       {items.map((item) => (
         <section key={item.id}>
           <h2>{item.name}</h2>
-          <MaintenanceStatus item={item} />
+          <MaintenanceStatus
+            item={item}
+            historical={!capabilities.maintenance}
+          />
           {canManage && (
             <details>
               <summary>Edit schedule</summary>

@@ -23,7 +23,9 @@ export default async function MileagePage({
         </Link>
         {" · "}
         <Link href={`/${organizationSlug}/vehicles/${assetId}/maintenance`}>
-          Maintenance schedules
+          {result.data?.capabilities.maintenance
+            ? "Maintenance schedules"
+            : "Maintenance schedule history"}
         </Link>
         {" · "}
         <Link href={`/${organizationSlug}/dashboard`}>Dashboard</Link>

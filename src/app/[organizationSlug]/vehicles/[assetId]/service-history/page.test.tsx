@@ -83,6 +83,13 @@ beforeEach(() => {
       },
     ],
     maintenance: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
       templates: [],
       items: [],
       alerts: [],
@@ -152,4 +159,14 @@ test("authentication and unavailable history have explicit error states", async 
   expect(renderToStaticMarkup(await ServicePage(props))).toContain(
     'role="alert"',
   );
+});
+
+test("disabled service renders historical records without edit, void or save controls", async () => {
+  history.maintenance.capabilities.service = false;
+  const html = renderToStaticMarkup(await ServicePage(props));
+  expect(html).toContain("Oil service");
+  expect(html).toContain("Service history is read-only.");
+  expect(html).not.toContain("Edit service");
+  expect(html).not.toContain("Void service");
+  expect(html).not.toContain("Save service");
 });

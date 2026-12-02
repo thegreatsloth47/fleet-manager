@@ -51,7 +51,18 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.get.mockResolvedValue({
     status: 200,
-    data: { history: [entry], canManage: true, vehicleName: "Van A" },
+    data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
+      history: [entry],
+      canManage: true,
+      vehicleName: "Van A",
+    },
   });
 });
 test("shows separate physical and accumulated values and original/corrected evidence", async () => {
@@ -77,7 +88,18 @@ test("shows separate physical and accumulated values and original/corrected evid
 test("empty history offers initialization and explicit unit selection", async () => {
   mocks.get.mockResolvedValue({
     status: 200,
-    data: { history: [], canManage: true, vehicleName: "Van A" },
+    data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
+      history: [],
+      canManage: true,
+      vehicleName: "Van A",
+    },
   });
   const html = renderToStaticMarkup(await MileagePage(props));
   for (const text of [
@@ -96,7 +118,18 @@ test("empty history offers initialization and explicit unit selection", async ()
 test("read-only and archived access retain history without mutation controls", async () => {
   mocks.get.mockResolvedValue({
     status: 200,
-    data: { history: [entry], canManage: false, vehicleName: "Van A" },
+    data: {
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
+      history: [entry],
+      canManage: false,
+      vehicleName: "Van A",
+    },
   });
   const html = renderToStaticMarkup(await MileagePage(props));
   expect(html).toContain("Mileage is read-only");
@@ -120,6 +153,13 @@ test("voided latest entry never becomes the current reading", async () => {
         },
       ],
       canManage: true,
+      capabilities: {
+        version: 0,
+        active: true,
+        meters: true,
+        maintenance: true,
+        service: true,
+      },
       vehicleName: "Van A",
     },
   });
