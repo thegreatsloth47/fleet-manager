@@ -16,7 +16,9 @@
   [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46784546328)
   passed for the initial implementation. The security follow-up at `b37ca89`
   also passed [CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46787525089).
-  Hosted verification awaits both reviewed migrations on `fleetfalcon-e2e`.
+  Hosted verification is blocked at preflight. GitHub reports custom branch
+  protection with zero allowed branch rules on `fleetfalcon-e2e`. Confirm or
+  restore the exact development branch rule before applying either migration.
 - Finish F03 hosted verification before F04. The next milestone is F04
   invitations, operators and assignments, subject to D02 approval.
 
@@ -273,3 +275,27 @@ approval gate, not permission to add paid dependencies now.
 - The isolated hosted ledger and schema showed F03 was absent. Development's
   migration status could not be verified because the read-only CLI connection
   timed out. No hosted migration or E2E run was performed during this review.
+
+### F03 hosted preflight stop
+
+- The temporary migration checkout linked explicitly to isolated project
+  `wbiefcpcamynmduexvjk`. The nine earlier versions matched the hosted ledger.
+  The dry run listed exactly `20261201000000_organization_capabilities.sql` followed
+  by `20261201010000_tighten_organization_service_grants.sql`, with no seeds or role
+  files. The isolated schema had six organizations for backfill and no capability
+  event table. The CLI connected as the schema owner with CREATE permission.
+- The runner metadata check passed, and
+  [CI 46788692835](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46788692835)
+  passed on the inspected commit `f5a77ff`. The GitHub environment reported
+  `custom_branch_policies: true` and `protected_branches: false`, but two reads of
+  its deployment branch rules returned zero entries. Prior successful runs do
+  not establish current permission for `f/setup-environment`.
+- Resume when the repository owner verifies the exact `f/setup-environment`
+  branch is allowed in the `fleetfalcon-e2e` environment. No hosted migration,
+  fixture write, grant, or workflow dispatch occurred. All eight hosted runs and
+  three repair attempts remain available for F03. The completed F02 execution
+  remains intact.
+- The existing browser settings test only makes unchanged or rejected edits.
+  Hosted audit cleanup evidence requires an effective change by a verified
+  fixture actor, with the temporary audit DELETE grant confined to this isolated
+  project and revoked after cleanup.
