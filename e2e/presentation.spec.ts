@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   test,
   expect,
@@ -23,6 +23,11 @@ async function fitsViewport(page: Page) {
     .toBe(true);
 }
 
+async function hasTouchHeight(control: Locator) {
+  await expect(control).toBeVisible();
+  expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+}
+
 test("public introduction fits phone and desktop and opens account entry", async ({
   page,
 }) => {
@@ -35,21 +40,14 @@ test("public introduction fits phone and desktop and opens account entry", async
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Less spreadsheet work. More clarity on maintenance.",
     );
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            document.documentElement.scrollWidth <=
-            document.documentElement.clientWidth + 1,
-        ),
-      )
-      .toBe(true);
+    await fitsViewport(page);
     const start = page.getByRole("link", { name: "Get started", exact: true });
     await start.focus();
     await expect(start).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+    await fitsViewport(page);
     await expect(
       page.getByRole("button", { name: "Sign up", exact: true }),
     ).toBeVisible();
@@ -75,15 +73,17 @@ test.describe("mobile online management", () => {
     const org = await createOrganization(page, fixtures, owner);
     const vehicle = await createVehicle(page, fixtures, org);
     await fitsViewport(page);
-    const saveVehicle = page.getByRole("button", {
-      name: "Save changes",
-      exact: true,
-    });
-    expect((await saveVehicle.boundingBox())?.height).toBeGreaterThanOrEqual(
-      44,
+    await hasTouchHeight(
+      page.getByRole("button", {
+        name: "Save changes",
+        exact: true,
+      }),
     );
     await page.getByRole("link", { name: "Mileage", exact: true }).tap();
     await fitsViewport(page);
+    await hasTouchHeight(
+      page.getByRole("button", { name: "Save mileage", exact: true }),
+    );
     await saveMileage(page, {
       physical: "10000",
       observed: "2020-01-01T12:00",
@@ -152,11 +152,16 @@ test.describe("mobile online management", () => {
       .getByRole("checkbox", { name: "Oil change", exact: true })
       .check();
     await fitsViewport(page);
+    const saveService = page.getByRole("button", {
+      name: "Save service",
+      exact: true,
+    });
+    await hasTouchHeight(saveService);
     const serviceSaved = page.waitForResponse(
       (r) =>
         r.url().endsWith("/service-history") && r.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "Save service", exact: true }).tap();
+    await saveService.tap();
     expect((await serviceSaved).status()).toBe(201);
     await expect(
       page.getByRole("region", { name: "Mobile service", exact: true }),
@@ -201,9 +206,9 @@ test.describe("mobile online management", () => {
 test("keyboard users can skip directly to page content", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");
-  await expect(
-    page.getByRole("link", { name: "Skip to content", exact: true }),
-  ).toBeFocused();
+  const skip = page.getByRole("link", { name: "Skip to content", exact: true });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
   await page.keyboard.press("Enter");
   await expect(page.locator("#page-content")).toBeFocused();
 });
