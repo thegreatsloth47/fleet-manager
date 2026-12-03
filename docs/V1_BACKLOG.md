@@ -11,16 +11,13 @@
   [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311012)
   and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46779311358)
   passed. See the progress log for scope and evidence.
-- F03 is implemented on `f/setup-environment` at
-  `6483206a00225f51274aee50db6f17a45c7cc099`. Local application validation and
-  [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46784546328)
-  passed for the initial implementation. The security follow-up at `b37ca89`
-  also passed [CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46787525089).
-  Hosted verification is blocked at preflight. GitHub reports custom branch
-  protection with zero allowed branch rules on `fleetfalcon-e2e`. Confirm or
-  restore the exact development branch rule before applying either migration.
-- Finish F03 hosted verification before F04. The next milestone is F04
-  invitations, operators and assignments, subject to D02 approval.
+- F03 hosted verification passed on `f/setup-environment` at
+  `63a60a429f4cb83975b500f0df8f04cbdbfad75f`.
+  [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47001092427)
+  and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47000589479)
+  passed. Isolated fixture cleanup and audit DELETE grant revocation are verified.
+- F04 invitations, operators and assignments is the next milestone and still
+  requires D02 approval.
 
 ## How to continue without reconstructing the conversation
 
@@ -95,7 +92,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | --- | --- | --- | --- |
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
 | F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
-| F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Implemented and CI verified; hosted verification pending isolated migration |
+| F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Verified 2026-12-02 |
 | F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Blocked D02; schema + security |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
 | F06 | Driver reports a problem on an assigned asset; manager triages/resolves it and sees open issues in Needs attention with full history. | F03,F04 | Blocked D04; schema + permissions |
@@ -299,3 +296,29 @@ approval gate, not permission to add paid dependencies now.
   Hosted audit cleanup evidence requires an effective change by a verified
   fixture actor, with the temporary audit DELETE grant confined to this isolated
   project and revoked after cleanup.
+
+### F03 hosted verification — 2026-12-02
+
+- Verified the exact `f/setup-environment` GitHub branch rule and isolated
+  `fleetfalcon-e2e` project `wbiefcpcamynmduexvjk`. The ledger contained all 11
+  expected migrations, including `20261201000000` and `20261201010000`.
+  The six baseline organizations had 18 enabled defaults at version zero.
+  RLS and private helper restrictions were confirmed.
+- [Initial run](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46795305961)
+  and [unchanged retry](https://github.com/thegreatsloth47/fleet-manager/actions/runs/46796868005)
+  at `cb0d2d1` saved the setting but timed out reading the original response
+  body in Playwright. The test-only fix `63a60a4` preserves the HTTP status and
+  persisted checkbox checks and reads the committed version through a fresh
+  no-op request after reload. The interrupted repair state and both prior
+  artifacts remain intact.
+- [Correlated retest 47001092427](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47001092427)
+  passed 17 browser tests with one optional delivered-email skip.
+  [CI 47000589479](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47000589479)
+  passed application validation and database tenant isolation on the same commit.
+- All 48 manifests across the three F03 runs reported cleanup, including one
+  version-one audit event per run. Isolated SQL found zero survivors among the
+  48 fixture organization IDs and 90 Auth user IDs, and zero matching capability
+  settings or audit events. The temporary grant was revoked after teardown.
+  Effective audit DELETE is denied to `service_role`, `authenticated`, and `anon`.
+- F03 used three of eight hosted runs and zero of three source repair attempts.
+  F04 remains gated on D02 approval.
