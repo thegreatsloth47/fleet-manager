@@ -46,11 +46,17 @@ test("owner can change capabilities and reader can view but never edit settings"
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Save capabilities" }).click();
-  const response = await saved;
-  expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ version: 1 });
+  expect((await saved).status()).toBe(200);
   await page.reload();
   await expect(service).not.toBeChecked();
+  // The UI refresh can race Playwright's access to the original response body.
+  // A fresh no-op checks the committed version without generating another event.
+  expect(
+    await browserRequest(page, apiPath(path), "POST", {
+      expected_version: 1,
+      changes: {},
+    }),
+  ).toEqual({ status: 200, body: { version: 1 } });
 
   await fixtures.membership(organization, reader, "read_only");
   await signIn(page, reader);
