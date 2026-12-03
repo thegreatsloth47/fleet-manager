@@ -346,3 +346,19 @@ approval gate, not permission to add paid dependencies now.
   applying the migration to any hosted environment. Stage 1 adds no email
   sending or UI. The Resend deliverability and security review remains a gate
   for enabling delivery.
+
+- Principal review follow-up
+  `20261202010000_operator_identity_and_archive_audit.sql` keeps the original
+  version intact. One hosted ledger and schema check showed F04 absent. The
+  other hosted check timed out, so the correction is a forward migration.
+  Vehicle archival records `Vehicle archived` with the existing actor and
+  timestamps. Operator identity changes record reason and before/after values.
+  Retired operators keep their history and cannot be relinked or reassigned.
+  Retire only after closing their active assignments. The migration preserves
+  any earlier append-only archive events that lack a reason.
+- The remediation tests cover expired invite rotation and cancellation, changed
+  and unconfirmed Auth email, audited unlink and retirement, the existing
+  disposable fixture membership upsert, and retirement-versus-assignment locking.
+  Local PostgreSQL 17 passed all 761 SQL assertions. Formatting, lint, type
+  checking, 401 application tests, and 12 repair tests passed. Owner review and
+  separate hosted migration approval remain pending.

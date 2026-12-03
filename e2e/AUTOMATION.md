@@ -113,7 +113,7 @@ revoke insert, update, delete on public.memberships from service_role;
 ```
 
 Deny these privileges in other environments. Before adding hosted fixtures that
-create invitations, operators, assignments, or assignment events, extend fixture
+create invitations, operators, assignments, or their audit events, extend fixture
 inventory and recovery to verify exact rows and actors and clean up those rows
 before deleting memberships, vehicles, organizations, or Auth users.
 

@@ -25,7 +25,7 @@ cross join unnest(array[
 insert into auth.users (id) values ('65100000-0000-4000-8000-000000000001'), ('65100000-0000-4000-8000-000000000002');
 -- Simulate isolated fixture setup and teardown after F04. The enclosing
 -- rollback restores the production-default membership ACL.
-grant insert, delete on public.memberships to service_role;
+grant insert, update, delete on public.memberships to service_role;
 set local role service_role;
 insert into public.organizations(id, name) values
   ('65100000-0000-4000-8000-000000000003', 'Isolated fixture'),
@@ -35,6 +35,10 @@ select is((select count(*) from public.organization_capabilities where organizat
 insert into public.memberships (organization_id, user_id, role) values
   ('65100000-0000-4000-8000-000000000003','65100000-0000-4000-8000-000000000001','owner'),
   ('65100000-0000-4000-8000-000000000004','65100000-0000-4000-8000-000000000002','owner');
+select lives_ok($$insert into public.memberships (organization_id, user_id, role, status) values
+  ('65100000-0000-4000-8000-000000000003','65100000-0000-4000-8000-000000000001','owner','active')
+  on conflict (organization_id,user_id) do update set status=excluded.status$$,
+  'Isolated fixture service role can use its existing exact membership upsert');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','65100000-0000-4000-8000-000000000001',true);
 select is(public.save_organization_capabilities('65100000-0000-4000-8000-000000000003',0,'{"service":false}'),1,'Fixture generates real audit event');

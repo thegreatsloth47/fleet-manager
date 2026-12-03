@@ -22,7 +22,8 @@ select dblink_exec('first', $remote$
   insert into public.assets (id,organization_id,asset_type,name) values
     ('04100000-0000-4000-8000-000000000011','04100000-0000-4000-8000-000000000010','vehicle','Van');
   insert into public.operators (id,organization_id,name) values
-    ('04100000-0000-4000-8000-000000000012','04100000-0000-4000-8000-000000000010','Operator');
+    ('04100000-0000-4000-8000-000000000012','04100000-0000-4000-8000-000000000010','Operator'),
+    ('04100000-0000-4000-8000-000000000015','04100000-0000-4000-8000-000000000010','Retiring operator');
   -- Deterministic disposable token, so no generated bearer token crosses the
   -- connection boundary or appears in a test result.
   insert into public.organization_invitations (id, organization_id, email, role, issuer_id, token_digest, issued_at, expires_at)
@@ -101,6 +102,18 @@ select * from dblink_get_result('second',false) as result(organization_id uuid);
 
 select pg_temp.actor('second',2);
 select dblink_exec('first','begin');
+select * from dblink('first',$remote$select public.archive_operator(
+  '04100000-0000-4000-8000-000000000010','04100000-0000-4000-8000-000000000015','Retired')$remote$) as result(operator_id uuid);
+select dblink_send_query('second',$remote$select public.start_assignment(
+  '04100000-0000-4000-8000-000000000010','04100000-0000-4000-8000-000000000011','04100000-0000-4000-8000-000000000015')$remote$);
+select ok(pg_temp.second_waits_for_first(),'Assignment start waits for operator retirement');
+select dblink_exec('first','commit');
+select * from dblink_get_result('second',false) as result(assignment_id uuid);
+select ok(position('Active operator not found' in dblink_error_message('second')) > 0,'Waiting assignment cannot open for a retired operator');
+select * from dblink_get_result('second',false) as result(assignment_id uuid);
+
+select pg_temp.actor('second',2);
+select dblink_exec('first','begin');
 select * from dblink('first',$remote$select public.archive_vehicle(
   '04100000-0000-4000-8000-000000000010','04100000-0000-4000-8000-000000000011')$remote$) as result(asset_id uuid);
 select dblink_send_query('second',$remote$select public.start_assignment(
@@ -144,6 +157,7 @@ select dblink_exec('first',$remote$
   reset role;
   begin;
   delete from public.organization_invitations where organization_id='04100000-0000-4000-8000-000000000010';
+  delete from public.operator_identity_events where organization_id='04100000-0000-4000-8000-000000000010';
   delete from public.operators where organization_id='04100000-0000-4000-8000-000000000010';
   delete from public.assets where organization_id='04100000-0000-4000-8000-000000000010';
   delete from public.memberships where organization_id='04100000-0000-4000-8000-000000000010';
