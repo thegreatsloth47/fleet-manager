@@ -92,6 +92,31 @@ After the exercise and any recovery finish, revoke the isolated grant:
 revoke delete on public.organization_capability_events from service_role;
 ```
 
+## Membership fixtures after the F04 Stage 1 migration
+
+The migration removes production-default membership writes from `service_role`.
+Organization creation still uses the authenticated provisioning RPC. The existing
+hosted fixture helper directly seeds and removes verified synthetic memberships.
+If the owner later approves applying Stage 1 to the isolated `fleetfalcon-e2e`
+project (`wbiefcpcamynmduexvjk`), use this temporary grant for the existing suite
+only after confirming the project identity:
+
+```sql
+grant insert, update, delete on public.memberships to service_role;
+```
+
+Keep the grant in effect through manifest-based teardown, then revoke it and
+verify the effective privileges on that same project:
+
+```sql
+revoke insert, update, delete on public.memberships from service_role;
+```
+
+Deny these privileges in other environments. Before adding hosted fixtures that
+create invitations, operators, assignments, or assignment events, extend fixture
+inventory and recovery to verify exact rows and actors and clean up those rows
+before deleting memberships, vehicles, organizations, or Auth users.
+
 ## Resume and evidence
 
 State and reports are under the ignored `.e2e-runs/automation/` directory:

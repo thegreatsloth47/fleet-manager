@@ -16,8 +16,8 @@
   [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47001092427)
   and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47000589479)
   passed. Isolated fixture cleanup and audit DELETE grant revocation are verified.
-- F04 invitations, operators and assignments is the next milestone and still
-  requires D02 approval.
+- D02 is approved for F04 Stage 1. The database and authorization changes are
+  ready for review. F04 UI and email delivery remain separate stages.
 
 ## How to continue without reconstructing the conversation
 
@@ -93,7 +93,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
 | F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
 | F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Verified 2026-12-02 |
-| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Blocked D02; schema + security |
+| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 database and security ready for review |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
 | F06 | Driver reports a problem on an assigned asset; manager triages/resolves it and sees open issues in Needs attention with full history. | F03,F04 | Blocked D04; schema + permissions |
 | F07 | Authorized user attaches a receipt/photo to an asset or service, sees upload/failure state, and retrieves the preserved private original. | F03,F04 | Blocked D05; storage/schema/security |
@@ -122,11 +122,10 @@ Tenant-owned data remains organization scoped with explicit server checks and RL
   save batches with a configuration version. Effective changes append audit
   events. Disabled features preserve authorized history and reject mutations.
   The configuration stays separate from billing entitlements.
-- **D02 — people and driver access.** Keep auth users, memberships and operators
-  separate; link operators optionally to users and assign assets explicitly.
-  Recommend owner-controlled invitations and no self-service role escalation;
-  decide admin invite/role powers, last-owner protection, revocation semantics,
-  and driver read/append scope. Current denial must remain until approved.
+- **D02 — people and driver access.** Stage 1 approval covers owner-controlled
+  membership changes, scoped invitations, optional operator links, audited
+  assignments, and atomic vehicle archival. Existing driver restrictions remain
+  in place until F09. Platform staff access remains deferred to D15.
 - **D03 — organization/account recovery.** Approve timezone-edit effects on due
   dates, mutable settings, confirmation/reset flows and email-delivery ownership.
   Do not reuse the existing signup-only token handler for recovery implicitly.
@@ -322,3 +321,28 @@ approval gate, not permission to add paid dependencies now.
   Effective audit DELETE is denied to `service_role`, `authenticated`, and `anon`.
 - F03 used three of eight hosted runs and zero of three source repair attempts.
   F04 remains gated on D02 approval.
+
+
+### F04 Stage 1 review checkpoint
+
+- The forward migration `20261202000000_people_and_assignments.sql` adds versioned
+  membership commands, digest-only seven-day invitations, tenant-scoped operator
+  links, nonoverlapping assignment periods, and assignment events. Revocation
+  clears operator links. Archival closes open assignments and records the
+  actor in the same transaction. Historical dates are independent of operational
+  opening and closure.
+- Runtime `service_role` membership writes and direct vehicle updates are
+  revoked. The existing suite's temporary isolated membership grant is
+  documented in [AUTOMATION.md](../e2e/AUTOMATION.md#membership-fixtures-after-the-f04-stage-1-migration).
+  The F03 fixture regression models the grant in a rolled-back SQL transaction.
+  Hosted fixtures that write F04 records will need exact-ID inventories before
+  they are introduced.
+- Local validation passed formatting, lint, type checking, 401 application tests,
+  and 12 repair tests. A disposable PostgreSQL 17 instance with a minimal Auth
+  fixture applied all migrations and passed 736 SQL assertions, including 77
+  new feature and concurrency assertions. The full Supabase CI database job
+  remains pending.
+- Next step is Stage 1 review and the normal Supabase CI database job before
+  applying the migration to any hosted environment. Stage 1 adds no email
+  sending or UI. The Resend deliverability and security review remains a gate
+  for enabling delivery.

@@ -23,6 +23,9 @@ cross join unnest(array[
 ]) as signature;
 
 insert into auth.users (id) values ('65100000-0000-4000-8000-000000000001'), ('65100000-0000-4000-8000-000000000002');
+-- Simulate isolated fixture setup and teardown after F04. The enclosing
+-- rollback restores the production-default membership ACL.
+grant insert, delete on public.memberships to service_role;
 set local role service_role;
 insert into public.organizations(id, name) values
   ('65100000-0000-4000-8000-000000000003', 'Isolated fixture'),
