@@ -17,17 +17,15 @@ export default function AcceptInvitation({ signedIn }: { signedIn: boolean }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // A delivered link uses the fragment so the credential never enters the
-    // page request. Keep it only in this mounted instance through sign-in.
-    const fragment = window.location.hash.slice(1);
-    if (isInvitationToken(fragment)) token.current = fragment;
-    if (fragment)
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname,
-      );
-  }, []);
+    // Wait for Next's history patch so both the address bar and its router state
+    // discard the fragment. Auth rerenders can otherwise restore the old URL.
+    queueMicrotask(() => {
+      const fragment = window.location.hash.slice(1);
+      if (isInvitationToken(fragment)) token.current = fragment;
+      if (fragment)
+        window.history.replaceState(null, "", window.location.pathname);
+    });
+  }, [signedIn]);
 
   async function accept() {
     if (!token.current) {
