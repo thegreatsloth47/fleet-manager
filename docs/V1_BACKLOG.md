@@ -20,9 +20,10 @@
   [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47231194010)
   and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47029310294)
   passed. Temporary fixture grants were revoked and cleanup was verified.
-  F04.2A implements member and invitation management and an authenticated
-  acceptance page. Hosted evidence is tracked below. Live email delivery
-  and later F04 stages require separate approval.
+- F04.2A is verified on isolated `fleetfalcon-e2e` at `79c06e9`.
+  [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47240875180)
+  and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47241969423)
+  passed. Live email delivery and later F04 stages require separate approval.
 
 ## How to continue without reconstructing the conversation
 
@@ -98,7 +99,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
 | F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
 | F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Verified 2026-12-02 |
-| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 verified on isolated E2E; F04.2A implemented, hosted verification pending |
+| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 and F04.2A verified on isolated E2E; later stages pending |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
 | F06 | Driver reports a problem on an assigned asset; manager triages/resolves it and sees open issues in Needs attention with full history. | F03,F04 | Blocked D04; schema + permissions |
 | F07 | Authorized user attaches a receipt/photo to an asset or service, sees upload/failure state, and retrieves the preserved private original. | F03,F04 | Blocked D05; storage/schema/security |
@@ -438,3 +439,29 @@ approval gate, not permission to add paid dependencies now.
   browser coverage can create invitation rows, approve fixture cleanup
   with exact invitation and actor identities. Obtain owner approval before
   enabling live delivery or starting F04.2B or F04.2C.
+- Local validation passed formatting, lint, type checking, build, 420
+  application tests, and 12 repair-safeguard tests. Same-commit CI passed
+  both jobs, including 761 SQL assertions.
+- The first [hosted run](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47236195596)
+  caught Next.js restoring the invitation fragment after sign-in. The
+  application fix updates the router's history as well as the address bar.
+  The [second run](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47237996369)
+  confirmed fragment removal and caught a broad alert selector.
+  The [third run](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47239453915)
+  reached the stale-version recovery and exposed a select-label lookup
+  that differed from the accessible combobox name. Both test corrections
+  preserve the original behavioral assertions.
+- The [passing hosted run](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47240875180)
+  and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47241969423)
+  ran at `79c06e924d5a52cba42f5e0207f4d2f5cf8908d9`. The isolated ledger
+  contained 13 migrations. The browser suite passed 18 tests, including
+  mobile owner and admin management, role denial, stale refresh and
+  invitation sign-in and rejection. The optional delivered signup email
+  test was skipped. Four of eight hosted runs were used. No automated
+  repair attempts were used.
+- All 17 final manifests completed teardown. Exact-ID SQL confirmed zero
+  survivors for 17 fixture organizations, 33 Auth users, their memberships,
+  capability defaults, and one capability audit event. No F04 rows remained.
+  Both documented temporary grants were revoked after every run. Membership
+  writes, capability audit DELETE and direct vehicle UPDATE are denied to
+  `service_role`, `authenticated` and `anon`. Final artifacts remain private.
