@@ -34,7 +34,7 @@ test("owners manage memberships on mobile while admin and member access stays sc
   await expect(accept).toBeVisible();
   await expect(page).toHaveURL(/\/invitations\/accept$/);
   await accept.tap();
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "This invitation is unavailable.",
   );
 
@@ -90,7 +90,7 @@ test("owners manage memberships on mobile while admin and member access stays sc
     ).status,
   ).toBe(200);
   await revoke.tap();
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Membership changed. Refresh before saving.",
   );
   await expect(revoke).toBeDisabled();
@@ -122,9 +122,9 @@ test("owners manage memberships on mobile while admin and member access stays sc
   await expect(page.getByRole("button", { name: "Revoke access" })).toHaveCount(
     0,
   );
-  await expect(
-    page.getByLabel("Invitation role").getByRole("option"),
-  ).toHaveText(["Driver", "Read-only"]);
+  await expect(page.getByLabel("Invitation role").locator("option")).toHaveText(
+    ["Driver", "Read-only"],
+  );
   expect(
     (
       await browserRequest(page, api, "POST", {
