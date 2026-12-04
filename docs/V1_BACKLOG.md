@@ -23,7 +23,11 @@
 - F04.2A is verified on isolated `fleetfalcon-e2e` at `79c06e9`.
   [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47240875180)
   and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47241969423)
-  passed. Live email delivery and later F04 stages require separate approval.
+  passed. The final invitation browser coverage also passed at `ad6d614`.
+  [Hosted invitation E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47245893542)
+  and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47245804237)
+  verified the remaining invitation workflows. Live email delivery and later
+  F04 stages require separate approval.
 
 ## How to continue without reconstructing the conversation
 
@@ -461,3 +465,32 @@ approval gate, not permission to add paid dependencies now.
   Both documented temporary grants were revoked after every run. Membership
   writes, capability audit DELETE and direct vehicle UPDATE are denied to
   `service_role`, `authenticated` and `anon`. Final artifacts remain private.
+
+### F04.2A final hosted invitation coverage
+
+- [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47245893542)
+  at `ad6d614d276367a38c1679e38bf79cfe83274fd0` passed 20 browser tests.
+  The optional delivered-signup-email test was skipped. New tests exercised
+  authorized owner issuance, rotation and cancellation, admin issuance of
+  allowed roles, confirmed-email redemption, wrong-account rejection and
+  rejection of a second redemption. No invitation email was sent.
+- [Same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47245804237)
+  passed application validation and 761 SQL assertions. Local validation
+  passed formatting, lint, type checking, build, 427 application tests and
+  12 repair-safeguard tests. The local cleanup tests cover expired invitation
+  rows alongside pending, cancelled and accepted rows.
+- All 19 manifests completed teardown. Exact-ID SQL found zero survivors
+  for 19 fixture organizations, 40 Auth users, their memberships and
+  capability settings, one capability audit event, and three invitations
+  (one pending, one cancelled and one accepted). All three temporary fixture
+  grants were revoked, including invitation DELETE. Direct invitation writes
+  and invitation digest reads remain denied to `anon`, `authenticated` and
+  `service_role`. The isolated migration ledger stayed at 13 versions.
+- The invitation reports contained only fixture recovery attachments.
+  Credential checks of the hosted browser logs, Next.js logs, manifests and
+  invitation reports found no raw invitation tokens. The redemption test
+  kept the real credential in the Node worker and passed a public marker
+  through the browser. No captures were enabled for either invitation test.
+- F04.2A used five of eight hosted runs and zero of three automated repair
+  attempts across its validation and invitation follow-up. No migrations are
+  required. Live delivery and F04.2B or F04.2C remain gated on owner approval.
