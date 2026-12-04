@@ -16,8 +16,11 @@
   [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47001092427)
   and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47000589479)
   passed. Isolated fixture cleanup and audit DELETE grant revocation are verified.
-- D02 is approved for F04 Stage 1. The database and authorization changes are
-  ready for review. F04 UI and email delivery remain separate stages.
+- F04 Stage 1 is verified on isolated `fleetfalcon-e2e` at `2452589`.
+  [Hosted E2E](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47231194010)
+  and [same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47029310294)
+  passed. Temporary fixture grants were revoked and cleanup was verified.
+  F04 UI and email delivery remain separate stages.
 
 ## How to continue without reconstructing the conversation
 
@@ -93,7 +96,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
 | F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
 | F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Verified 2026-12-02 |
-| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 database and security ready for review |
+| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 verified on isolated E2E; Stage 2 pending |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
 | F06 | Driver reports a problem on an assigned asset; manager triages/resolves it and sees open issues in Needs attention with full history. | F03,F04 | Blocked D04; schema + permissions |
 | F07 | Authorized user attaches a receipt/photo to an asset or service, sees upload/failure state, and retrieves the preserved private original. | F03,F04 | Blocked D05; storage/schema/security |
@@ -362,3 +365,36 @@ approval gate, not permission to add paid dependencies now.
   Local PostgreSQL 17 passed all 761 SQL assertions. Formatting, lint, type
   checking, 401 application tests, and 12 repair tests passed. Owner review and
   separate hosted migration approval remain pending.
+
+### F04 Stage 1 hosted validation — 2026-12-03
+
+- Verified the exact `f/setup-environment` GitHub environment rule and
+  isolated Supabase ref `wbiefcpcamynmduexvjk`. The 11 prior migrations
+  matched the ledger. Dry run and application both listed only
+  `20261202000000_people_and_assignments.sql` followed by
+  `20261202010000_operator_identity_and_archive_audit.sql`. The isolated
+  ledger now contains 13 versions.
+- Verified RLS on all five F04 tables, the validated assignment overlap
+  constraint, restricted invitation digest reads, private helper ACLs and
+  authenticated RPC grants. The `assignment_archive_reason` constraint is
+  validated, with zero historical violations. Six baseline organizations
+  and their 18 capability settings remained present after migration.
+- Rolled-back SQL on the isolated project verified last-owner protection,
+  confirmed-email redemption, rejection of wrong, unconfirmed, superseded,
+  and consumed credentials, revocation-driven unlink history, operator
+  retirement, and atomic vehicle archival with actor, reason, and timestamps.
+- [Same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47029310294)
+  passed both jobs, including 761 SQL assertions.
+  [Correlated hosted run](https://github.com/thegreatsloth47/fleet-manager/actions/runs/47231194010)
+  on `2452589` passed 17 browser tests, with one optional delivered-email
+  test skipped. One hosted run was used and zero repairs were attempted.
+  Prior repair state and private artifacts are intact.
+- All 16 manifests reported teardown. Exact-ID SQL confirmed zero survivors
+  for the 16 fixture organizations and 30 Auth users, their memberships,
+  capability defaults, and the fixture audit event. No invitations, operators,
+  assignments, or F04 audit rows remained after rollback. Both temporary
+  grants were revoked after teardown. Effective membership writes, capability
+  audit DELETE, and direct vehicle UPDATE are denied to `service_role`,
+  `authenticated`, and `anon`.
+- Isolated Stage 1 validation is complete. Stage 2 and live Resend delivery
+  remain outside this approval.
