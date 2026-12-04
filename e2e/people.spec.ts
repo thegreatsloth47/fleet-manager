@@ -74,7 +74,7 @@ test("owners manage memberships on mobile while admin and member access stays sc
     )
     .toBeLessThanOrEqual(1);
   const editor = page.getByRole("form", { name: `Manage ${member.email}` });
-  const role = editor.getByLabel("Role", { exact: true });
+  const role = editor.getByRole("combobox", { name: "Role", exact: true });
   const revoke = editor.getByRole("button", { name: "Revoke access" });
   expect((await revoke.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
@@ -122,9 +122,9 @@ test("owners manage memberships on mobile while admin and member access stays sc
   await expect(page.getByRole("button", { name: "Revoke access" })).toHaveCount(
     0,
   );
-  await expect(page.getByLabel("Invitation role").locator("option")).toHaveText(
-    ["Driver", "Read-only"],
-  );
+  await expect(
+    page.getByRole("combobox", { name: "Invitation role" }).locator("option"),
+  ).toHaveText(["Driver", "Read-only"]);
   expect(
     (
       await browserRequest(page, api, "POST", {
