@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAccessibleOrganizations } from "@/modules/organizations/queries";
 import { canViewVehicles } from "@/modules/assets/vehicle";
+import { canManagePeople } from "@/modules/organizations/people";
 import CreateOrganizationForm from "./create-form";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export default async function OrganizationsPage() {
       ) : organizations?.length ? (
         <ul>
           {organizations.map((organization) => (
-            <li key={organization.id}>
+            <li id={`organization-${organization.id}`} key={organization.id}>
               {organization.name}
               {canViewVehicles(organization.role) && (
                 <>
@@ -32,6 +33,15 @@ export default async function OrganizationsPage() {
                   </Link>
                 </>
               )}
+              {organization.status === "active" &&
+                canManagePeople(organization.role) && (
+                  <>
+                    {" · "}
+                    <Link href={`/${organization.slug}/members`}>
+                      Members and invitations
+                    </Link>
+                  </>
+                )}
             </li>
           ))}
         </ul>

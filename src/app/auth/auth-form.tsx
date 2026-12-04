@@ -3,14 +3,16 @@
 import Link from "next/link";
 
 import { useActionState } from "react";
-import { authenticate } from "@/modules/auth/actions";
+import { authenticate, type AuthState } from "@/modules/auth/actions";
 
-export default function AuthForm() {
-  const [state, action, pending] = useActionState(authenticate, {});
-
+export function AuthFields({
+  submit,
+}: {
+  submit: (previous: AuthState, form: FormData) => Promise<AuthState>;
+}) {
+  const [state, action, pending] = useActionState(submit, {});
   return (
-    <main>
-      <h1>Sign up or sign in</h1>
+    <>
       <form action={action}>
         <p>
           <label>
@@ -37,6 +39,15 @@ export default function AuthForm() {
         </button>
       </form>
       <p role="status">{state.error ?? state.message}</p>
+    </>
+  );
+}
+
+export default function AuthForm() {
+  return (
+    <main>
+      <h1>Sign up or sign in</h1>
+      <AuthFields submit={authenticate} />
       <Link href="/organizations">Your organizations</Link>
     </main>
   );

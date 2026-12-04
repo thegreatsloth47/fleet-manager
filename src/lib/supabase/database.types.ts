@@ -410,6 +410,21 @@ export type Database = {
           },
         ];
       };
+      organization_invitations: {
+        Row: {
+          id: string;
+          organization_id: string;
+          email: string;
+          role: string;
+          expires_at: string;
+          issued_at: string;
+          cancelled_at: string | null;
+          accepted_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       memberships: {
         Row: {
           organization_id: string;
@@ -417,6 +432,7 @@ export type Database = {
           role: string;
           status: string;
           created_at: string;
+          version: number;
         };
         Insert: {
           organization_id: string;
@@ -424,6 +440,7 @@ export type Database = {
           role: string;
           status?: string;
           created_at?: string;
+          version?: number;
         };
         Update: {
           organization_id?: string;
@@ -431,6 +448,7 @@ export type Database = {
           role?: string;
           status?: string;
           created_at?: string;
+          version?: number;
         };
         Relationships: [
           {
@@ -445,6 +463,47 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      organization_members: {
+        Args: { target_organization_id: string };
+        Returns: {
+          user_id: string;
+          email: string | null;
+          role: string;
+          status: string;
+          version: number;
+        }[];
+      };
+      change_membership: {
+        Args: {
+          target_organization_id: string;
+          target_user_id: string;
+          expected_version: number;
+          action: string;
+          new_role?: string;
+        };
+        Returns: number;
+      };
+      issue_invitation: {
+        Args: {
+          target_organization_id: string;
+          recipient_email: string;
+          invitation_role: string;
+        };
+        Returns: { invitation_id: string; token: string; expires_at: string }[];
+      };
+      resend_invitation: {
+        Args: { target_organization_id: string; target_invitation_id: string };
+        Returns: { invitation_id: string; token: string; expires_at: string }[];
+      };
+      cancel_invitation: {
+        Args: { target_organization_id: string; target_invitation_id: string };
+        Returns: undefined;
+      };
+      accept_invitation: {
+        Args: { token: string };
+        Returns: string;
+      };
+
       organization_capability_settings: {
         Args: { target_organization_id: string };
         Returns: {

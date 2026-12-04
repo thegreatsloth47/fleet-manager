@@ -3,12 +3,29 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type AuthState = { error?: string; message?: string };
+export type AuthState = {
+  error?: string;
+  message?: string;
+  authenticated?: boolean;
+};
 
 export async function authenticate(
   _previous: AuthState,
   form: FormData,
 ): Promise<AuthState> {
+  const result = await authenticateCredentials(form);
+  if (result.authenticated) redirect("/organizations");
+  return result;
+}
+
+export async function authenticateForInvitation(
+  _previous: AuthState,
+  form: FormData,
+): Promise<AuthState> {
+  return authenticateCredentials(form);
+}
+
+async function authenticateCredentials(form: FormData): Promise<AuthState> {
   const email = form.get("email");
   const password = form.get("password");
   const intent = form.get("intent");
@@ -49,7 +66,7 @@ export async function authenticate(
     return { error: "Authentication is unavailable. Please try again." };
   }
 
-  if (hasSession) redirect("/organizations");
+  if (hasSession) return { authenticated: true };
   return { message: "Check your email for a confirmation link, then sign in." };
 }
 

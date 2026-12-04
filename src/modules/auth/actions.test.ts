@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: mocks }),
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-import { authenticate, signOut } from "./actions";
+import { authenticate, authenticateForInvitation, signOut } from "./actions";
 
 function credentials(intent = "sign-in") {
   const form = new FormData();
@@ -120,6 +120,33 @@ test("failed sign-out remains visible", async () => {
   mocks.signOut.mockResolvedValue({ error: { message: "network" } });
   expect(await signOut()).toEqual({
     error: "Unable to sign out. Please try again.",
+  });
+  expect(mocks.redirect).not.toHaveBeenCalled();
+});
+
+test("invitation sign-in stays on the acceptance page and passes only credentials to Auth", async () => {
+  mocks.signInWithPassword.mockResolvedValue({
+    data: { session: {} },
+    error: null,
+  });
+  expect(await authenticateForInvitation({}, credentials())).toEqual({
+    authenticated: true,
+  });
+  expect(mocks.signInWithPassword).toHaveBeenCalledExactlyOnceWith({
+    email: "person@example.com",
+    password: "correct-password",
+  });
+  expect(mocks.redirect).not.toHaveBeenCalled();
+});
+
+test("invitation signup can continue after confirmation through the regular Auth flow", async () => {
+  mocks.signUp.mockResolvedValue({ data: { session: null }, error: null });
+  expect(await authenticateForInvitation({}, credentials("sign-up"))).toEqual({
+    message: "Check your email for a confirmation link, then sign in.",
+  });
+  expect(mocks.signUp).toHaveBeenCalledExactlyOnceWith({
+    email: "person@example.com",
+    password: "correct-password",
   });
   expect(mocks.redirect).not.toHaveBeenCalled();
 });

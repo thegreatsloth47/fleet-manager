@@ -33,10 +33,13 @@ export const config = {
   matcher: [
     "/auth/:path*",
     "/account/:path*",
+    "/invitations/accept",
+    "/api/invitations/accept",
     "/organizations/:path*",
     "/api/organizations/:path*",
     "/:organizationSlug/vehicles/:path*",
     "/:organizationSlug/maintenance/:path*",
     "/:organizationSlug/dashboard/:path*",
+    "/:organizationSlug/members",
   ],
 };
