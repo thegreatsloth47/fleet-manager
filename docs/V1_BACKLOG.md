@@ -432,13 +432,9 @@ approval gate, not permission to add paid dependencies now.
   RPC still returns its one-time credential to its authorized caller.
   Review the public RPC and provider logging boundary before approving
   live delivery. No invitation email sender is enabled.
-- Hosted browser coverage uses only approved fixture cleanup and avoids
-  creating invitation rows. The invitation lifecycle and verified-email
-  constraints are covered in the Stage 1 SQL suite. Application tests
-  exercise the RPC boundary and disabled delivery with stubs. Before hosted
-  browser coverage can create invitation rows, approve fixture cleanup
-  with exact invitation and actor identities. Obtain owner approval before
-  enabling live delivery or starting F04.2B or F04.2C.
+- Live delivery and F04.2B or F04.2C require owner approval. The isolated
+  invitation coverage uses exact-ID fixture cleanup. The expired teardown case
+  is covered by the local fixture regression.
 - Local validation passed formatting, lint, type checking, build, 420
   application tests, and 12 repair-safeguard tests. Same-commit CI passed
   both jobs, including 761 SQL assertions.

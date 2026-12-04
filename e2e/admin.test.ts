@@ -92,6 +92,7 @@ beforeEach(() => {
   mocks.deleteUser.mockResolvedValue({ error: null });
   rows = {
     organization_capability_events: [],
+    organization_invitations: [],
     organizations: [{ id: orgId, name: `${prefix}-organization` }],
     memberships: [{ organization_id: orgId, user_id: userId, role: "owner" }],
     assets: [{ id: assetId, name: `${prefix}-vehicle` }],
@@ -137,6 +138,10 @@ beforeEach(() => {
         filters.push([key, value]);
         return query;
       },
+      is: (key: string, value: unknown) => {
+        filters.push([key, value]);
+        return query;
+      },
       in: (key: string, value: unknown) => {
         filters.push([key, value]);
         return query;
@@ -150,6 +155,7 @@ beforeEach(() => {
         return query;
       },
       then: (resolve: (value: unknown) => unknown) => {
+        const countBeforeDelete = rows[table]?.length;
         if (deleting) {
           deletes.push({ table, filters });
           if (table === failedTable)
@@ -161,7 +167,10 @@ beforeEach(() => {
                   'update or delete on table "assets" violates foreign key constraint "example_asset_fkey" on table "example_dependency"',
               },
             }).then(resolve);
-          if (table === "organization_capability_events") {
+          if (
+            table === "organization_capability_events" ||
+            table === "organization_invitations"
+          ) {
             rows[table] = rows[table].filter(
               (row) => !filters.every(([key, value]) => row[key] === value),
             );
@@ -171,7 +180,11 @@ beforeEach(() => {
         }
         return Promise.resolve({
           data: preflight ? [] : rows[table],
-          count: preflight ? 0 : rows[table]?.length,
+          count: preflight
+            ? 0
+            : deleting
+              ? countBeforeDelete - rows[table].length
+              : rows[table]?.length,
           error: null,
         }).then(resolve);
       },
@@ -432,4 +445,122 @@ test("permission failure retains the exact capability cleanup plan and rejects l
     "Capability audit changed after cleanup started",
   );
   expect(deletes).toEqual([]);
+});
+
+function invitationFixtures() {
+  const manifest = JSON.parse(files[path]);
+  const recipients = [16, 17, 18, 19].map((n) => ({
+    id: id(n),
+    email: email.replace("-owner@", `-recipient-${n}@`),
+  }));
+  mocks.getUser.mockImplementation(async (requested: string) => {
+    const record = [{ id: userId, email }, ...recipients].find(
+      (user) => user.id === requested,
+    );
+    return record
+      ? {
+          data: {
+            user: {
+              email: record.email,
+              app_metadata: {
+                fleetfalcon_e2e_run: runId,
+                fleetfalcon_e2e_fixture: fixtureId,
+              },
+            },
+          },
+          error: null,
+        }
+      : { data: { user: null }, error: { status: 404 } };
+  });
+  manifest.users.push(...recipients);
+  manifest.invitationIntents = recipients.map((recipient) => ({
+    organizationId: orgId,
+    recipientId: recipient.id,
+  }));
+  files[path] = JSON.stringify(manifest);
+  rows.organization_invitations = recipients.map((recipient, index) => ({
+    id: id(20 + index),
+    organization_id: orgId,
+    email: recipient.email,
+    issuer_id: userId,
+    generation: index === 1 ? 2 : 1,
+    expires_at: index === 2 ? "2000-01-01T00:00:00Z" : "2100-01-01T00:00:00Z",
+    cancelled_at: index === 1 ? "2026-12-04T00:00:00Z" : null,
+    accepted_by: index === 3 ? recipient.id : null,
+    accepted_at: index === 3 ? "2026-12-04T00:00:00Z" : null,
+  }));
+  rows.memberships.push({ organization_id: orgId, user_id: recipients[3].id });
+}
+
+test("snapshots all four invitation states and removes only exact rows before membership and Auth cleanup", async () => {
+  invitationFixtures();
+  const original = structuredClone(rows.organization_invitations);
+  mocks.deleteUser.mockImplementation(async () => {
+    expect(rows.organization_invitations).toEqual([]);
+    expect(rows.memberships).toEqual([]);
+    return { error: null };
+  });
+  await new Fixtures(runId, path).cleanup();
+  expect(deletes.slice(0, 4).map(({ table }) => table)).toEqual(
+    Array(4).fill("organization_invitations"),
+  );
+  expect(
+    deletes.slice(0, 4).map(({ filters }) => Object.fromEntries(filters)),
+  ).toEqual(original);
+  const saved = JSON.parse(files[path]);
+  expect(saved.deletionPlan.invitations).toEqual(original);
+  expect(saved.cleaned).toBe(true);
+  expect(validManifest(saved)).toBe(true);
+});
+
+test.each(["issuer", "recipient", "acceptance", "unreserved"])(
+  "foreign or unreserved invitation %s stops cleanup before deleting anything",
+  async (kind) => {
+    invitationFixtures();
+    const invite = rows.organization_invitations[3];
+    if (kind === "issuer") invite.issuer_id = id(99);
+    if (kind === "recipient") invite.email = "foreign@example.com";
+    if (kind === "acceptance") invite.accepted_by = userId;
+    if (kind === "unreserved") {
+      const manifest = JSON.parse(files[path]);
+      manifest.invitationIntents.pop();
+      files[path] = JSON.stringify(manifest);
+    }
+    await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+      "invitation inventory",
+    );
+    expect(deletes).toEqual([]);
+  },
+);
+
+test("invitation cleanup fails closed on a missing grant and rejects changed rows on recovery", async () => {
+  invitationFixtures();
+  failedTable = "organization_invitations";
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Exact invitation cleanup failed",
+  );
+  const saved = JSON.parse(files[path]);
+  expect(saved.deletionPlan.invitations).toHaveLength(4);
+  expect(mocks.deleteUser).not.toHaveBeenCalled();
+  failedTable = undefined;
+  rows.organization_invitations[0].generation = 2;
+  deletes.length = 0;
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Invitation changed after cleanup started",
+  );
+  expect(deletes).toEqual([]);
+  rows.organization_invitations[0].generation = 1;
+  await new Fixtures(runId, path).cleanup();
+  expect(JSON.parse(files[path]).cleaned).toBe(true);
+});
+
+test("recovery rejects invitation records containing credential fields", async () => {
+  invitationFixtures();
+  failedTable = "organization_invitations";
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Exact invitation cleanup failed",
+  );
+  const saved = JSON.parse(files[path]);
+  saved.deletionPlan.invitations[0].token = "unapproved-field";
+  expect(validManifest(saved)).toBe(false);
 });

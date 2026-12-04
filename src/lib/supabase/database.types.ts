@@ -415,6 +415,9 @@ export type Database = {
           id: string;
           organization_id: string;
           email: string;
+          issuer_id: string;
+          accepted_by: string | null;
+          generation: number;
           role: string;
           expires_at: string;
           issued_at: string;

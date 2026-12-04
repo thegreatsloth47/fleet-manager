@@ -112,10 +112,37 @@ verify the effective privileges on that same project:
 revoke insert, update, delete on public.memberships from service_role;
 ```
 
-Deny these privileges in other environments. Before adding hosted fixtures that
-create invitations, operators, assignments, or their audit events, extend fixture
-inventory and recovery to verify exact rows and actors and clean up those rows
-before deleting memberships, vehicles, organizations, or Auth users.
+Deny these privileges in other environments.
+
+## Exact-ID invitation fixtures
+
+The browser invitation tests need one additional temporary permission on the
+verified isolated `fleetfalcon-e2e` project (`wbiefcpcamynmduexvjk`). Keep it
+through manifest-based teardown and recovery, then revoke it. Leave the
+existing invitation INSERT, UPDATE, and digest-read privileges unchanged.
+
+```sql
+grant delete on public.organization_invitations to service_role;
+-- After the hosted run and recovery:
+revoke delete on public.organization_invitations from service_role;
+```
+
+The fixture journals eligible synthetic recipients before issuance. Cleanup
+verifies the tenant, fixture users, issuer and accepting account, then persists
+each exact invitation ID and its state. It deletes those rows before deleting
+memberships or Auth users. A missing grant, foreign actor, added row, or changed
+state stops cleanup. The same predicates apply to pending, expired, cancelled
+and accepted invitations. The expired case is exercised with a simulated row
+in the local cleanup regression.
+
+For redemption, a normal authenticated fixture issuer mints the credential.
+The browser carries a public marker. The Node test process substitutes the real
+credential only in the same-origin redemption POST, forwards the browser's
+session, and returns the real application response. Invitation tests disable
+screenshots, tracing and video, and manifests contain only public row and actor
+metadata. The test never calls an email provider or logs the credential.
+Operators, assignments and their audit events still require explicit fixture
+inventory and recovery coverage before hosted tests create them.
 
 ## Resume and evidence
 

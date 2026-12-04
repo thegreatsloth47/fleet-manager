@@ -40,6 +40,73 @@ function validCapabilityEvent(
       row.capability_key === "service")
   );
 }
+type InvitationIntent = { organizationId: string; recipientId: string };
+const invitationColumns =
+  "id,organization_id,email,issuer_id,accepted_by,generation,expires_at,cancelled_at,accepted_at";
+type InvitationRecord = Pick<
+  Database["public"]["Tables"]["organization_invitations"]["Row"],
+  | "id"
+  | "organization_id"
+  | "email"
+  | "issuer_id"
+  | "accepted_by"
+  | "generation"
+  | "expires_at"
+  | "cancelled_at"
+  | "accepted_at"
+>;
+
+function validInvitation(
+  value: unknown,
+  orgIds: string[],
+  users: UserRecord[],
+  intents: InvitationIntent[],
+): value is InvitationRecord {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  const recipient = users.find((user) => user.email === row.email);
+  return (
+    Object.keys(row).length === 9 &&
+    typeof row.id === "string" &&
+    uuid.test(row.id) &&
+    typeof row.organization_id === "string" &&
+    orgIds.includes(row.organization_id) &&
+    Boolean(
+      recipient &&
+      intents.some(
+        (intent) =>
+          intent.organizationId === row.organization_id &&
+          intent.recipientId === recipient.id,
+      ),
+    ) &&
+    users.some((user) => user.id === row.issuer_id) &&
+    (row.accepted_by === null || row.accepted_by === recipient?.id) &&
+    (row.accepted_by === null
+      ? row.accepted_at === null
+      : typeof row.accepted_at === "string") &&
+    (row.cancelled_at === null ||
+      (typeof row.cancelled_at === "string" && row.accepted_at === null)) &&
+    typeof row.expires_at === "string" &&
+    typeof row.generation === "number" &&
+    Number.isSafeInteger(row.generation) &&
+    row.generation > 0
+  );
+}
+
+function sameInvitation(saved: InvitationRecord, row: InvitationRecord) {
+  return (
+    saved.id === row.id &&
+    saved.organization_id === row.organization_id &&
+    saved.email === row.email &&
+    saved.issuer_id === row.issuer_id &&
+    saved.accepted_by === row.accepted_by &&
+    saved.generation === row.generation &&
+    saved.accepted_at === row.accepted_at &&
+    saved.cancelled_at === row.cancelled_at &&
+    saved.expires_at === row.expires_at
+  );
+}
+
 type DeletionPlan = {
   organizationIds: string[];
   assetIds: string[];
@@ -50,6 +117,7 @@ type DeletionPlan = {
   assignmentIds?: string[];
   maintenanceRevisionIds?: number[];
   capabilityEvents?: CapabilityEvent[];
+  invitations?: InvitationRecord[];
   serviceIds?: string[];
   serviceRevisionIds?: string[];
   serviceEffectIds?: string[];
@@ -62,6 +130,7 @@ type Manifest = {
   fixtureId: string;
   users: UserRecord[];
   organizations: OrganizationRecord[];
+  invitationIntents?: InvitationIntent[];
   cleaned: boolean;
   deletionPlan?: DeletionPlan;
 };
@@ -164,6 +233,12 @@ export class Fixtures {
           `Isolated E2E schema preflight failed for ${table}. Review/apply the existing migrations; E2E never applies them.`,
         );
     }
+    const { error: invitationError } = await this.client
+      .from("organization_invitations")
+      .select(invitationColumns)
+      .limit(0);
+    if (invitationError)
+      throw new Error("Isolated invitation schema preflight failed.");
     this.schemaVerified = true;
   }
 
@@ -267,6 +342,86 @@ export class Fixtures {
       status,
     });
     if (error) throw new Error("Fixture membership operation failed.");
+  }
+
+  invitationIntent(organizationId: string, recipient: TestUser) {
+    if (
+      this.manifest.deletionPlan ||
+      !this.manifest.organizations.some((org) => org.id === organizationId) ||
+      !this.manifest.users.some(
+        (user) => user.id === recipient.id && user.email === recipient.email,
+      )
+    )
+      throw new Error("Invitation is outside fixture scope.");
+    this.manifest.invitationIntents ??= [];
+    if (
+      this.manifest.invitationIntents.some(
+        (intent) =>
+          intent.organizationId === organizationId &&
+          intent.recipientId === recipient.id,
+      )
+    )
+      throw new Error(
+        "Invitation recipient already reserved for this fixture.",
+      );
+    this.manifest.invitationIntents.push({
+      organizationId,
+      recipientId: recipient.id,
+    });
+    this.persist(); // Record the intended recipient before a command can commit.
+  }
+
+  async invitationCredential(
+    organizationId: string,
+    issuer: TestUser,
+    recipient: TestUser,
+  ) {
+    await this.verifyProject();
+    const organization = this.manifest.organizations.find(
+      (org) => org.id === organizationId,
+    );
+    if (
+      !organization ||
+      organization.ownerId !== issuer.id ||
+      !this.manifest.users.some(
+        (user) => user.id === issuer.id && user.email === issuer.email,
+      ) ||
+      !(await this.verifyOrganization(organization))
+    )
+      throw new Error("Invitation issuer is outside fixture scope.");
+    this.invitationIntent(organizationId, recipient);
+
+    // Mint through the normal authenticated RPC. Only this Node process holds
+    // the one-time response used for browser redemption.
+    const client = createClient<Database>(
+      this.config.url,
+      this.config.publishableKey,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      },
+    );
+    try {
+      const { data: auth, error: authError } =
+        await client.auth.signInWithPassword({
+          email: issuer.email,
+          password: issuer.password,
+        });
+      if (authError || auth.user?.id !== issuer.id) throw new Error();
+      const { data, error } = await client.rpc("issue_invitation", {
+        target_organization_id: organizationId,
+        recipient_email: recipient.email,
+        invitation_role: "read_only",
+      });
+      if (error || data?.length !== 1 || !/^[0-9a-f]{64}$/.test(data[0].token))
+        throw new Error();
+      return data[0].token;
+    } catch {
+      throw new Error("Unable to mint an isolated invitation fixture.");
+    }
   }
 
   async confirmation(user: TestUser) {
@@ -515,9 +670,34 @@ export class Fixtures {
         throw new Error(
           "Unexpected or incomplete capability audit evidence; cleanup stopped.",
         );
+      const {
+        data: invitations,
+        error: invitationError,
+        count: invitationCount,
+      } = await this.client
+        .from("organization_invitations")
+        .select(invitationColumns, { count: "exact" })
+        .in("organization_id", orgIds);
+      if (
+        invitationError ||
+        invitationCount !== invitations.length ||
+        invitations.some(
+          (row) =>
+            !validInvitation(
+              row,
+              orgIds,
+              this.manifest.users,
+              this.manifest.invitationIntents ?? [],
+            ),
+        )
+      )
+        throw new Error(
+          "Unexpected or incomplete invitation inventory; cleanup stopped.",
+        );
       const inventory: DeletionPlan = {
         organizationIds: orgIds,
         capabilityEvents,
+        invitations,
         assetIds: assets.map((row) => row.id),
         meterIds: meters.map((row) => row.id),
         entryIds: entries.map((row) => row.id),
@@ -543,6 +723,17 @@ export class Fixtures {
         )
           throw new Error(
             "Capability audit changed after cleanup started; manual review required.",
+          );
+        if (
+          invitations.some(
+            (row) =>
+              !(prior.invitations ?? []).some((saved) =>
+                sameInvitation(saved, row),
+              ),
+          )
+        )
+          throw new Error(
+            "Invitation changed after cleanup started; manual review required.",
           );
         for (const key of [
           "organizationIds",
@@ -599,6 +790,33 @@ export class Fixtures {
       // Delete only snapshot IDs with the verified tenant predicate as a second
       // boundary. New or unrelated records are never swept up by recovery.
       const plan = this.manifest.deletionPlan;
+      for (const row of invitations) {
+        // Validated against the durable plan above. Pin both identity and state
+        // so a concurrent resend, cancellation or acceptance stops cleanup.
+        const deletion = this.client
+          .from("organization_invitations")
+          .delete({ count: "exact" })
+          .eq("id", row.id)
+          .eq("organization_id", row.organization_id)
+          .eq("email", row.email)
+          .eq("issuer_id", row.issuer_id)
+          .eq("generation", row.generation)
+          .eq("expires_at", row.expires_at);
+        for (const key of [
+          "accepted_by",
+          "accepted_at",
+          "cancelled_at",
+        ] as const) {
+          const value = row[key];
+          if (value === null) deletion.is(key, null);
+          else deletion.eq(key, value);
+        }
+        const { error, count } = await deletion;
+        if (error || count !== 1)
+          throw new Error(
+            "Exact invitation cleanup failed; retain manifest and retry cleanup.",
+          );
+      }
       for (const event of plan.capabilityEvents ?? []) {
         if (
           !capabilityEvents.some((current) =>
@@ -719,6 +937,7 @@ export function validManifest(value: unknown): value is Manifest {
   const prefix = `ff-e2e-${v.runId}-${v.fixtureId}-`;
   const emailPrefix = `ff-e2e-${v.runId.slice(0, 8)}-${v.fixtureId.slice(0, 8)}-`;
   const users: string[] = [];
+  const userRecords: UserRecord[] = [];
   const orgIds: string[] = [];
   for (const u of v.users) {
     if (
@@ -734,6 +953,7 @@ export function validManifest(value: unknown): value is Manifest {
     )
       return false;
     users.push(u.id);
+    userRecords.push({ id: u.id, email: u.email });
   }
   for (const o of v.organizations) {
     if (
@@ -750,6 +970,21 @@ export function validManifest(value: unknown): value is Manifest {
     if ("id" in o) {
       if (typeof o.id !== "string" || !uuid.test(o.id)) return false;
       orgIds.push(o.id);
+    }
+  }
+  const invitationIntents: InvitationIntent[] = [];
+  if (v.invitationIntents !== undefined) {
+    if (!Array.isArray(v.invitationIntents)) return false;
+    for (const entry of v.invitationIntents) {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        Object.keys(entry).length !== 2 ||
+        !orgIds.includes(entry.organizationId) ||
+        !users.includes(entry.recipientId)
+      )
+        return false;
+      invitationIntents.push(entry);
     }
   }
   if (v.deletionPlan !== undefined) {
@@ -808,6 +1043,21 @@ export function validManifest(value: unknown): value is Manifest {
         !Array.isArray(plannedOrganizations) ||
         !capabilityEvents.every((event) =>
           validCapabilityEvent(event, plannedOrganizations, users),
+        ))
+    )
+      return false;
+    const invitations: unknown = Reflect.get(plan, "invitations");
+    if (
+      invitations !== undefined &&
+      (!Array.isArray(invitations) ||
+        !Array.isArray(plannedOrganizations) ||
+        !invitations.every((row) =>
+          validInvitation(
+            row,
+            plannedOrganizations,
+            userRecords,
+            invitationIntents,
+          ),
         ))
     )
       return false;
