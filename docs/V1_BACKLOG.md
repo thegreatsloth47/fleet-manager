@@ -516,12 +516,17 @@ approval gate, not permission to add paid dependencies now.
   assertions. The SQL suite exercises linking versus membership revocation
   and retirement versus assignment creation under concurrent transactions.
 - Hosted E2E is pending on `fleetfalcon-e2e` (`wbiefcpcamynmduexvjk`).
-  The environment permits exactly `f/setup-environment` and Supabase
-  reports the project active. The pinned CLI fails database login-role
-  initialization with PostgreSQL `28P01` for `supabase_admin`. The
-  newer Management API CLI requires its own login. No fixture grants,
-  hosted dispatch, or migrations were applied for F04.2B.
-- After authorized isolated SQL access is restored, verify the ledger and
-  privilege baseline, apply the documented temporary DELETE grants, run the
-  correlated hosted suite, verify the operator and event IDs and revoke the
-  grants. F04.2C and live delivery require separate approval.
+  The environment permits exactly `f/setup-environment`. After interactive
+  CLI 3.5.0 login, the Management API confirmed the project is `ACTIVE_HEALTHY`.
+  Three SELECT-only probes failed with PostgreSQL `28P01`. The pinned CLI
+  failed as `supabase_admin` while initializing its temporary database role.
+  The CLI 3.5.0 read-only query failed as `supabase_read_only_user`, and the
+  standard Management API query failed as `postgres`. This points to database
+  credential authentication beyond temporary-role creation. The cause of the
+  credential failures is unconfirmed.
+- No F04.2B hosted run was dispatched. No temporary grants, migrations,
+  credential rotations, or project settings changes were made. Once an
+  authorized isolated SQL connection works, verify the ledger and privilege
+  baseline, apply the documented fixture grants, run the correlated hosted
+  suite, verify exact-ID teardown, and revoke the grants. F04.2C and live
+  delivery require separate approval.
