@@ -29,6 +29,10 @@
   verified the remaining invitation workflows. Live email delivery and later
   F04 stages require separate approval.
 
+- F04.2B operator management is implemented at `bb8c27f`.
+  [Same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/48198211956)
+  passed. Isolated hosted validation is pending database access.
+
 ## How to continue without reconstructing the conversation
 
 1. Work on **one bounded, meaningful milestone per session**, then stop for owner
@@ -103,7 +107,7 @@ core described above is an implicit dependency. Approval IDs are defined below.
 | F01 | Visitor understands current FleetFalcon capabilities, follows a clear signup/sign-in action and reaches the existing account flow. Responsive public page, truthful copy, descriptive metadata, keyboard navigation and browser tests. No new lead database or unshipped promises. | Existing auth flow | Verified 2026-12-01 |
 | F02 | Owner/admin completes organization → vehicle → mileage → service → dashboard on a narrow screen, with readable forms/history, usable controls and visible keyboard focus; read-only users retain their existing view. Reuse existing authorized backend and SQL; add a real mobile journey and responsive checks. | F01; existing core | Verified 2026-12-01 |
 | F03 | Owner configures enabled capabilities; disabled modules disappear from workflows/navigation and reject module-specific commands/jobs while retaining historical data under the approved access policy. | Existing core | Verified 2026-12-02 |
-| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 and F04.2A verified on isolated E2E; later stages pending |
+| F04 | Owner invites a coworker, assigns an organization role, links a historical operator and vehicle assignment, and can revoke access without deleting history. | F03 | Stage 1 and F04.2A hosted-verified; F04.2B implemented and CI-verified, hosted pending |
 | F05 | Manager configures organization name/timezone and a member recovers account access safely; local-date scheduling remains correct and protected. | F04 | Blocked D02/D03; schema + auth |
 | F06 | Driver reports a problem on an assigned asset; manager triages/resolves it and sees open issues in Needs attention with full history. | F03,F04 | Blocked D04; schema + permissions |
 | F07 | Authorized user attaches a receipt/photo to an asset or service, sees upload/failure state, and retrieves the preserved private original. | F03,F04 | Blocked D05; storage/schema/security |
@@ -493,4 +497,31 @@ approval gate, not permission to add paid dependencies now.
   through the browser. No captures were enabled for either invitation test.
 - F04.2A used five of eight hosted runs and zero of three automated repair
   attempts across its validation and invitation follow-up. No migrations are
-  required. Live delivery and F04.2B or F04.2C remain gated on owner approval.
+  required. Live delivery and F04.2C require owner approval.
+
+### F04.2B operator management
+
+- Owners and admins can create operators without accounts, correct names,
+  link or unlink active members, retire operators, and review identity history
+  at `/:organizationSlug/operators`. History shows actor, time, reason and
+  before/after values, including unlink events caused by membership revocation.
+  Reactivation leaves the operator unlinked. The existing RPCs and RLS enforce
+  tenant scope, active membership, one operator per member, and retirement rules.
+- The existing RPCs serialize changes and record the committed history. They
+  accept no expected version for name corrections, so two authorized concurrent
+  corrections can both succeed. The later committed name is displayed.
+- Local formatting, lint, type checking, build, 451 application tests and
+  12 repair-safeguard tests passed. [Same-commit CI](https://github.com/thegreatsloth47/fleet-manager/actions/runs/48198211956)
+  passed at `bb8c27fbd044c7ae6dbb1289d16ec31688eca374`, including 761 SQL
+  assertions. The SQL suite exercises linking versus membership revocation
+  and retirement versus assignment creation under concurrent transactions.
+- Hosted E2E is pending on `fleetfalcon-e2e` (`wbiefcpcamynmduexvjk`).
+  The environment permits exactly `f/setup-environment` and Supabase
+  reports the project active. The pinned CLI fails database login-role
+  initialization with PostgreSQL `28P01` for `supabase_admin`. The
+  newer Management API CLI requires its own login. No fixture grants,
+  hosted dispatch, or migrations were applied for F04.2B.
+- After authorized isolated SQL access is restored, verify the ledger and
+  privilege baseline, apply the documented temporary DELETE grants, run the
+  correlated hosted suite, verify the operator and event IDs and revoke the
+  grants. F04.2C and live delivery require separate approval.
