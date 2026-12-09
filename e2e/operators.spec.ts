@@ -83,7 +83,11 @@ test("managers maintain operators and their history while tenant and role bounda
     page.getByRole("listitem").filter({
       has: page.getByRole("heading", { name, exact: true }),
     });
-  await expect(cardFor(first).getByText("No linked member")).toBeVisible();
+  await expect(
+    cardFor(first)
+      .getByRole("paragraph")
+      .filter({ hasText: /^No linked member$/ }),
+  ).toBeVisible();
   await cardFor(first).locator("summary").click();
   const rename = cardFor(first).getByRole("form", { name: "Correct name" });
   await rename.getByRole("textbox", { name: "Operator name" }).fill(corrected);
@@ -106,10 +110,11 @@ test("managers maintain operators and their history while tenant and role bounda
       .fill(member ? "Link verified account" : "Remove obsolete link");
     await link.getByRole("button", { name: "Save member link" }).click();
     await expect(
-      card.getByText(
-        member ? `Linked member: ${driver.email}` : "No linked member",
-        { exact: true },
-      ),
+      card.getByRole("paragraph").filter({
+        hasText: member
+          ? `Linked member: ${driver.email}`
+          : /^No linked member$/,
+      }),
     ).toBeVisible();
   }
   for (const [memberId, status] of [
@@ -162,7 +167,7 @@ test("managers maintain operators and their history while tenant and role bounda
   ).toBe(200);
   await page.reload();
   await expect(
-    card.getByText("No linked member", { exact: true }),
+    card.getByRole("paragraph").filter({ hasText: /^No linked member$/ }),
   ).toBeVisible();
   await card.locator("summary").click();
   const retirement = card.getByRole("form", { name: "Retire operator" });
