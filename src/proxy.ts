@@ -41,5 +41,6 @@ export const config = {
     "/:organizationSlug/maintenance/:path*",
     "/:organizationSlug/dashboard/:path*",
     "/:organizationSlug/members",
+    "/:organizationSlug/operators",
   ],
 };

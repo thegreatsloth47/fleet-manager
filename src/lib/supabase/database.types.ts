@@ -410,6 +410,45 @@ export type Database = {
           },
         ];
       };
+      operators: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          member_user_id: string | null;
+          archived_at: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      vehicle_assignments: {
+        Row: { id: string; organization_id: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      operator_identity_events: {
+        Row: {
+          id: number;
+          organization_id: string;
+          operator_id: string;
+          action: "rename" | "link" | "membership_revoked" | "archive";
+          actor_id: string;
+          recorded_at: string;
+          reason: string;
+          previous_name: string;
+          new_name: string;
+          previous_member_user_id: string | null;
+          new_member_user_id: string | null;
+          previous_archived_at: string | null;
+          new_archived_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       organization_invitations: {
         Row: {
           id: string;
@@ -466,6 +505,32 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      save_operator: {
+        Args: {
+          target_organization_id: string;
+          target_operator_id: string | null;
+          operator_name: string;
+          correction_reason?: string;
+        };
+        Returns: string;
+      };
+      set_operator_member: {
+        Args: {
+          target_organization_id: string;
+          target_operator_id: string;
+          target_user_id: string | null;
+          correction_reason?: string;
+        };
+        Returns: undefined;
+      };
+      archive_operator: {
+        Args: {
+          target_organization_id: string;
+          target_operator_id: string;
+          archive_reason: string;
+        };
+        Returns: string;
+      };
       organization_members: {
         Args: { target_organization_id: string };
         Returns: {

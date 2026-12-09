@@ -40,6 +40,10 @@ export default async function OrganizationsPage() {
                     <Link href={`/${organization.slug}/members`}>
                       Members and invitations
                     </Link>
+                    {" · "}
+                    <Link href={`/${organization.slug}/operators`}>
+                      Operators
+                    </Link>
                   </>
                 )}
             </li>

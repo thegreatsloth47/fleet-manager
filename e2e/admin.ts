@@ -107,6 +107,75 @@ function sameInvitation(saved: InvitationRecord, row: InvitationRecord) {
   );
 }
 
+type OperatorIntent = { organizationId: string; name: string; id?: string };
+const operatorColumns = "id,organization_id,name,member_user_id,archived_at";
+const operatorEventColumns =
+  "id,organization_id,operator_id,actor_id,previous_member_user_id,new_member_user_id";
+type OperatorRecord = Pick<
+  Database["public"]["Tables"]["operators"]["Row"],
+  "id" | "organization_id" | "name" | "member_user_id" | "archived_at"
+>;
+type OperatorEvent = Pick<
+  Database["public"]["Tables"]["operator_identity_events"]["Row"],
+  | "id"
+  | "organization_id"
+  | "operator_id"
+  | "actor_id"
+  | "previous_member_user_id"
+  | "new_member_user_id"
+>;
+
+function validOperator(
+  value: unknown,
+  orgIds: string[],
+  users: string[],
+  intents: OperatorIntent[],
+): value is OperatorRecord {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    uuid.test(row.id) &&
+    typeof row.organization_id === "string" &&
+    orgIds.includes(row.organization_id) &&
+    typeof row.name === "string" &&
+    intents.some(
+      (intent) =>
+        intent.organizationId === row.organization_id &&
+        (intent.id ? intent.id === row.id : intent.name === row.name),
+    ) &&
+    (row.member_user_id === null ||
+      (typeof row.member_user_id === "string" &&
+        users.includes(row.member_user_id))) &&
+    (row.archived_at === null ||
+      (typeof row.archived_at === "string" && row.member_user_id === null))
+  );
+}
+
+function validOperatorEvent(
+  value: unknown,
+  operators: OperatorRecord[],
+  users: string[],
+): value is OperatorEvent {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "number" &&
+    Number.isSafeInteger(row.id) &&
+    row.id > 0 &&
+    operators.some(
+      (operator) =>
+        operator.id === row.operator_id &&
+        operator.organization_id === row.organization_id,
+    ) &&
+    typeof row.actor_id === "string" &&
+    users.includes(row.actor_id) &&
+    [row.previous_member_user_id, row.new_member_user_id].every(
+      (id) => id === null || (typeof id === "string" && users.includes(id)),
+    )
+  );
+}
+
 type DeletionPlan = {
   organizationIds: string[];
   assetIds: string[];
@@ -118,6 +187,8 @@ type DeletionPlan = {
   maintenanceRevisionIds?: number[];
   capabilityEvents?: CapabilityEvent[];
   invitations?: InvitationRecord[];
+  operators?: OperatorRecord[];
+  operatorEvents?: OperatorEvent[];
   serviceIds?: string[];
   serviceRevisionIds?: string[];
   serviceEffectIds?: string[];
@@ -131,6 +202,7 @@ type Manifest = {
   users: UserRecord[];
   organizations: OrganizationRecord[];
   invitationIntents?: InvitationIntent[];
+  operatorIntents?: OperatorIntent[];
   cleaned: boolean;
   deletionPlan?: DeletionPlan;
 };
@@ -215,6 +287,9 @@ export class Fixtures {
       "memberships",
       "organization_capabilities",
       "organization_capability_events",
+      "operators",
+      "operator_identity_events",
+      "vehicle_assignments",
       "assets",
       "vehicle_profiles",
       "meters",
@@ -422,6 +497,45 @@ export class Fixtures {
     } catch {
       throw new Error("Unable to mint an isolated invitation fixture.");
     }
+  }
+
+  operatorIntent(organizationId: string, label: string) {
+    const name = `${this.prefix}-${label}`;
+    if (
+      this.manifest.deletionPlan ||
+      !this.manifest.organizations.some((org) => org.id === organizationId) ||
+      this.manifest.operatorIntents?.some(
+        (intent) =>
+          intent.organizationId === organizationId && intent.name === name,
+      )
+    )
+      throw new Error("Operator is outside fixture scope or already reserved.");
+    this.manifest.operatorIntents ??= [];
+    this.manifest.operatorIntents.push({ organizationId, name });
+    this.persist();
+    return name;
+  }
+
+  async registerOperator(organizationId: string, name: string) {
+    await this.verifyProject();
+    const intent = this.manifest.operatorIntents?.find(
+      (item) => item.organizationId === organizationId && item.name === name,
+    );
+    if (!intent || intent.id || this.manifest.deletionPlan)
+      throw new Error(
+        "Operator is outside fixture scope or already registered.",
+      );
+    const { data, error } = await this.client
+      .from("operators")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("name", name)
+      .single();
+    if (error || !data || !uuid.test(data.id))
+      throw new Error("Cannot uniquely identify fixture operator.");
+    intent.id = data.id;
+    this.persist();
+    return data.id;
   }
 
   async confirmation(user: TestUser) {
@@ -694,10 +808,65 @@ export class Fixtures {
         throw new Error(
           "Unexpected or incomplete invitation inventory; cleanup stopped.",
         );
+      const {
+        data: operators,
+        error: operatorError,
+        count: operatorCount,
+      } = await this.client
+        .from("operators")
+        .select(operatorColumns, { count: "exact" })
+        .in("organization_id", orgIds);
+      const operatorIntents = this.manifest.operatorIntents ?? [];
+      if (
+        operatorError ||
+        operatorCount !== operators.length ||
+        operators.some(
+          (row) => !validOperator(row, orgIds, userIds, operatorIntents),
+        ) ||
+        operatorIntents.some(
+          (intent) =>
+            !intent.id &&
+            operators.filter(
+              (row) =>
+                row.organization_id === intent.organizationId &&
+                row.name === intent.name,
+            ).length > 1,
+        )
+      )
+        throw new Error(
+          "Unexpected or incomplete operator inventory; cleanup stopped.",
+        );
+      const {
+        data: operatorEvents,
+        error: eventError,
+        count: eventCount,
+      } = await this.client
+        .from("operator_identity_events")
+        .select(operatorEventColumns, { count: "exact" })
+        .in("organization_id", orgIds);
+      if (
+        eventError ||
+        eventCount !== operatorEvents.length ||
+        operatorEvents.some(
+          (row) => !validOperatorEvent(row, operators, userIds),
+        )
+      )
+        throw new Error(
+          "Unexpected or incomplete operator history; cleanup stopped.",
+        );
+      const { count: vehicleAssignmentCount, error: vehicleAssignmentError } =
+        await this.client
+          .from("vehicle_assignments")
+          .select("id", { count: "exact", head: true })
+          .in("organization_id", orgIds);
+      if (vehicleAssignmentError || vehicleAssignmentCount !== 0)
+        throw new Error("Unexpected vehicle assignments; cleanup stopped.");
       const inventory: DeletionPlan = {
         organizationIds: orgIds,
         capabilityEvents,
         invitations,
+        operators,
+        operatorEvents,
         assetIds: assets.map((row) => row.id),
         meterIds: meters.map((row) => row.id),
         entryIds: entries.map((row) => row.id),
@@ -734,6 +903,34 @@ export class Fixtures {
         )
           throw new Error(
             "Invitation changed after cleanup started; manual review required.",
+          );
+        if (
+          operators.some(
+            (row) =>
+              !(prior.operators ?? []).some(
+                (old) =>
+                  old.id === row.id &&
+                  old.organization_id === row.organization_id &&
+                  old.name === row.name &&
+                  old.member_user_id === row.member_user_id &&
+                  old.archived_at === row.archived_at,
+              ),
+          ) ||
+          operatorEvents.some(
+            (row) =>
+              !(prior.operatorEvents ?? []).some(
+                (old) =>
+                  old.id === row.id &&
+                  old.organization_id === row.organization_id &&
+                  old.operator_id === row.operator_id &&
+                  old.actor_id === row.actor_id &&
+                  old.previous_member_user_id === row.previous_member_user_id &&
+                  old.new_member_user_id === row.new_member_user_id,
+              ),
+          )
+        )
+          throw new Error(
+            "Operator inventory changed after cleanup started; manual review required.",
           );
         for (const key of [
           "organizationIds",
@@ -790,6 +987,35 @@ export class Fixtures {
       // Delete only snapshot IDs with the verified tenant predicate as a second
       // boundary. New or unrelated records are never swept up by recovery.
       const plan = this.manifest.deletionPlan;
+      for (const event of operatorEvents) {
+        const { error, count } = await this.client
+          .from("operator_identity_events")
+          .delete({ count: "exact" })
+          .eq("id", event.id)
+          .eq("organization_id", event.organization_id)
+          .eq("operator_id", event.operator_id)
+          .eq("actor_id", event.actor_id);
+        if (error || count !== 1)
+          throw new Error(
+            "Exact operator history cleanup failed; retain manifest.",
+          );
+      }
+      for (const row of operators) {
+        const deletion = this.client
+          .from("operators")
+          .delete({ count: "exact" })
+          .eq("id", row.id)
+          .eq("organization_id", row.organization_id)
+          .eq("name", row.name);
+        for (const key of ["member_user_id", "archived_at"] as const) {
+          const value = row[key];
+          if (value === null) deletion.is(key, null);
+          else deletion.eq(key, value);
+        }
+        const { error, count } = await deletion;
+        if (error || count !== 1)
+          throw new Error("Exact operator cleanup failed; retain manifest.");
+      }
       for (const row of invitations) {
         // Validated against the durable plan above. Pin both identity and state
         // so a concurrent resend, cancellation or acceptance stops cleanup.
@@ -987,6 +1213,23 @@ export function validManifest(value: unknown): value is Manifest {
       invitationIntents.push(entry);
     }
   }
+  const operatorIntents: OperatorIntent[] = [];
+  if (v.operatorIntents !== undefined) {
+    if (!Array.isArray(v.operatorIntents)) return false;
+    for (const intent of v.operatorIntents) {
+      if (
+        !intent ||
+        typeof intent !== "object" ||
+        !orgIds.includes(intent.organizationId) ||
+        typeof intent.name !== "string" ||
+        !intent.name.startsWith(prefix) ||
+        (intent.id !== undefined &&
+          (typeof intent.id !== "string" || !uuid.test(intent.id)))
+      )
+        return false;
+      operatorIntents.push(intent);
+    }
+  }
   if (v.deletionPlan !== undefined) {
     const plan = v.deletionPlan;
     if (!plan || typeof plan !== "object") return false;
@@ -1058,6 +1301,26 @@ export function validManifest(value: unknown): value is Manifest {
             userRecords,
             invitationIntents,
           ),
+        ))
+    )
+      return false;
+    const operators: unknown = Reflect.get(plan, "operators");
+    if (
+      operators !== undefined &&
+      (!Array.isArray(operators) ||
+        !Array.isArray(plannedOrganizations) ||
+        !operators.every((row) =>
+          validOperator(row, plannedOrganizations, users, operatorIntents),
+        ))
+    )
+      return false;
+    const operatorEvents: unknown = Reflect.get(plan, "operatorEvents");
+    if (
+      operatorEvents !== undefined &&
+      (!Array.isArray(operatorEvents) ||
+        !Array.isArray(operators) ||
+        !operatorEvents.every((row) =>
+          validOperatorEvent(row, operators, users),
         ))
     )
       return false;

@@ -12,7 +12,7 @@ import {
   type Member,
 } from "./people";
 
-async function authorizePeople(organizationId: string): Promise<
+export async function authorizePeople(organizationId: string): Promise<
   AssetResult<{
     db: Awaited<ReturnType<typeof createClient>>;
     role: "owner" | "admin";

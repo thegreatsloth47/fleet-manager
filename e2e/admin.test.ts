@@ -93,6 +93,9 @@ beforeEach(() => {
   rows = {
     organization_capability_events: [],
     organization_invitations: [],
+    operators: [],
+    operator_identity_events: [],
+    vehicle_assignments: [],
     organizations: [{ id: orgId, name: `${prefix}-organization` }],
     memberships: [{ organization_id: orgId, user_id: userId, role: "owner" }],
     assets: [{ id: assetId, name: `${prefix}-vehicle` }],
@@ -169,7 +172,9 @@ beforeEach(() => {
             }).then(resolve);
           if (
             table === "organization_capability_events" ||
-            table === "organization_invitations"
+            table === "organization_invitations" ||
+            table === "operators" ||
+            table === "operator_identity_events"
           ) {
             rows[table] = rows[table].filter(
               (row) => !filters.every(([key, value]) => row[key] === value),
@@ -563,4 +568,90 @@ test("recovery rejects invitation records containing credential fields", async (
   const saved = JSON.parse(files[path]);
   saved.deletionPlan.invitations[0].token = "unapproved-field";
   expect(validManifest(saved)).toBe(false);
+});
+
+function operatorFixtures() {
+  const manifest = JSON.parse(files[path]);
+  const operator = {
+    id: id(35),
+    organization_id: orgId,
+    name: `${prefix}-operator`,
+    member_user_id: userId,
+    archived_at: null,
+  };
+  const event = {
+    id: 36,
+    organization_id: orgId,
+    operator_id: operator.id,
+    actor_id: userId,
+    previous_member_user_id: null,
+    new_member_user_id: userId,
+  };
+  manifest.operatorIntents = [{ organizationId: orgId, name: operator.name }];
+  files[path] = JSON.stringify(manifest);
+  rows.operators = [operator];
+  rows.operator_identity_events = [event];
+  return { operator, event };
+}
+
+test("cleans exact operator events before operators, memberships, and Auth users", async () => {
+  const { operator, event } = operatorFixtures();
+  mocks.deleteUser.mockImplementation(async () => {
+    expect(rows.operators).toEqual([]);
+    expect(rows.operator_identity_events).toEqual([]);
+    expect(rows.memberships).toEqual([]);
+    return { error: null };
+  });
+  await new Fixtures(runId, path).cleanup();
+  expect(deletes.slice(0, 2)).toEqual([
+    {
+      table: "operator_identity_events",
+      filters: [
+        ["id", event.id],
+        ["organization_id", orgId],
+        ["operator_id", operator.id],
+        ["actor_id", userId],
+      ],
+    },
+    { table: "operators", filters: Object.entries(operator) },
+  ]);
+  const saved = JSON.parse(files[path]);
+  expect(saved.deletionPlan.operators).toEqual([operator]);
+  expect(saved.deletionPlan.operatorEvents).toEqual([event]);
+  expect(validManifest(saved)).toBe(true);
+});
+
+test.each(["actor", "previous account", "unreserved operator", "assignment"])(
+  "operator cleanup stops before deletion on unexpected %s",
+  async (kind) => {
+    const { operator, event } = operatorFixtures();
+    if (kind === "actor") event.actor_id = id(99);
+    if (kind === "previous account")
+      rows.operator_identity_events[0].previous_member_user_id = id(99);
+    if (kind === "unreserved operator") operator.name = "Unrelated operator";
+    if (kind === "assignment") rows.vehicle_assignments = [{ id: id(97) }];
+    await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+      /Unexpected/,
+    );
+    expect(deletes).toEqual([]);
+  },
+);
+
+test("operator cleanup resumes the saved plan and refuses new identity events", async () => {
+  const { event } = operatorFixtures();
+  failedTable = "operators";
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Exact operator cleanup failed",
+  );
+  expect(rows.operator_identity_events).toHaveLength(0);
+  failedTable = undefined;
+  deletes.length = 0;
+  rows.operator_identity_events = [{ ...event, id: 99 }];
+  await expect(new Fixtures(runId, path).cleanup()).rejects.toThrow(
+    "Operator inventory changed",
+  );
+  expect(deletes).toEqual([]);
+  rows.operator_identity_events = [];
+  await new Fixtures(runId, path).cleanup();
+  expect(JSON.parse(files[path]).cleaned).toBe(true);
 });

@@ -141,8 +141,24 @@ credential only in the same-origin redemption POST, forwards the browser's
 session, and returns the real application response. Invitation tests disable
 screenshots, tracing and video, and manifests contain only public row and actor
 metadata. The test never calls an email provider or logs the credential.
-Operators, assignments and their audit events still require explicit fixture
-inventory and recovery coverage before hosted tests create them.
+
+## Exact-ID operator fixtures
+
+On the verified isolated project, the operator browser test also needs these
+temporary grants through teardown and recovery. Add DELETE only.
+
+```sql
+grant delete on public.operators, public.operator_identity_events to service_role;
+-- After the hosted run and recovery:
+revoke delete on public.operators, public.operator_identity_events from service_role;
+```
+
+Reserve a synthetic name before creation. Register its exact ID before changing
+the name. Cleanup inventories operator records and identity events for verified
+fixture tenants, verifies the linked accounts and audit actors, and deletes the
+exact identity events before the operators and their memberships. A changed
+inventory, missing grant, or unexpected vehicle assignment stops cleanup.
+Vehicle assignments and their events require separate fixture coverage.
 
 ## Resume and evidence
 
